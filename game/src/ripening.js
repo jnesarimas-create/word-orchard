@@ -1,14 +1,38 @@
 // Ripening only: how fruit ages, falls, and sprouts. No drawing, no browser.
 // Every draw goes through the seeded random, so a seed always grows the same
 // orchard — and every board obeys the same fairness rules: 4+ vowels, at most
-// one rare letter (J Q X Z K V W) and at most two of any consonant at once.
+// one of J/Q/X/Z, at most two rare letters in total (K/V/W included), never
+// Z and W together, and at most two of any consonant at once.
 
+const RARE_TOP_SET = new Set('JQXZ');
 const RARE_SET = new Set('JQXZKVW');
 
 function countLetter(fruits, letter) {
   let count = 0;
   for (const fruit of fruits) if (fruit.letter === letter) count += 1;
   return count;
+}
+
+/** Rev 4 combined rare-letter cap: a rare letter is allowed only when the
+ * board still has room for it — at most one J/Q/X/Z, at most two rare
+ * letters in total, never Z beside W, and never the same rare letter twice. */
+function rareAllowed(fruits, letter, CFG) {
+  if (countLetter(fruits, letter) >= CFG.MAX_RARE) return false;
+  let top = 0;
+  let total = 0;
+  let hasZ = false;
+  let hasW = false;
+  for (const fruit of fruits) {
+    if (RARE_TOP_SET.has(fruit.letter)) top += 1;
+    if (RARE_SET.has(fruit.letter)) total += 1;
+    if (fruit.letter === 'Z') hasZ = true;
+    if (fruit.letter === 'W') hasW = true;
+  }
+  if (RARE_TOP_SET.has(letter) && top >= CFG.MAX_RARE_TOP) return false;
+  if (total >= CFG.MAX_RARE_TOTAL) return false;
+  if (letter === 'Z' && hasW) return false;
+  if (letter === 'W' && hasZ) return false;
+  return true;
 }
 
 function countVowels(fruits, CFG) {
@@ -31,7 +55,7 @@ export function drawConstrainedLetter(fruits, random, CFG) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const letter = CFG.BAG[Math.floor(random() * CFG.BAG.length)];
     if (RARE_SET.has(letter)) {
-      if (countLetter(fruits, letter) < CFG.MAX_RARE) return letter;
+      if (rareAllowed(fruits, letter, CFG)) return letter;
     } else if (CFG.VOWELS.includes(letter)) {
       return letter;
     } else if (countLetter(fruits, letter) < CFG.MAX_CONSONANT) {
@@ -42,7 +66,7 @@ export function drawConstrainedLetter(fruits, random, CFG) {
   for (let offset = 0; offset < CFG.BAG.length; offset += 1) {
     const letter = CFG.BAG[(start + offset) % CFG.BAG.length];
     if (RARE_SET.has(letter)) {
-      if (countLetter(fruits, letter) < CFG.MAX_RARE) return letter;
+      if (rareAllowed(fruits, letter, CFG)) return letter;
     } else if (CFG.VOWELS.includes(letter)) {
       return letter;
     } else if (countLetter(fruits, letter) < CFG.MAX_CONSONANT) {
