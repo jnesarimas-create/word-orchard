@@ -45,27 +45,31 @@ export const MAX_CONSONANT = 2;
 
 export const BEST_KEY = 'word-orchard-best';
 
-/** Bough rows (pitch 127) and the harvest crate, moved down to open a 62 px
- * grass drop lane (bottom-fruit bottom 484 → crate top 548) where rotten
+/** Bough rows (pitch 132) and the harvest crate, moved down to open a 62 px
+ * grass drop lane (bottom-fruit bottom 494 → crate top 548) where rotten
  * fruit can fall without ever touching a live fruit, a badge or the crate.
  * The pitch is set by the clearance budget — a fruit hangs 42px below its
  * bough and is at most 48px in radius, so the bough below must peak at
  * least 12px under the fruit bottoms above it (pitch >= 42 + 48 + rise +
  * 20). Row 0's fruit tops sit below the harvest ribbon (y 86-122); the
- * gentle 12-16px arch rise keeps every bough in its own band, clear of
+ * gentle 20px arch rise keeps every bough in its own band, clear of
  * the dotted plucked slots and the fruit bottoms above. */
-export const BOUGH_Y = [140, 267, 394];
+export const BOUGH_Y = [140, 272, 404];
 /** Bough arches RISE from their lower-edge anchors instead of sagging —
  * per-row peak height above the anchor line and the peak's position along
- * the span, so each branch has its own height and curve. */
-export const BOUGH_RISE = [18, 16, 16];
-/** The play region's rises: row 0 is 6 px flatter than the cover's, so its
- * arch clears the harvest ribbon's bottom edge at the ribbon's left and
- * right edges (the peak still dips a couple of pixels behind the banner —
- * depth, not a collision). The cover keeps the taller arch: it has no
- * ribbon, and its leftmost chip needs the bough high above it. */
-export const BOUGH_RISE_PLAY = [12, 16, 16];
-export const BOUGH_PEAK = [0.38, 0.62, 0.48];
+ * the span, so each branch has its own height and curve. The peaks sit in
+ * the gaps between the fruits above them (row 1 peaks between the row-0
+ * columns, row 2 between the row-1 columns), so a taller arch still clears
+ * every fruit bottom. */
+export const BOUGH_RISE = [20, 20, 20];
+/** The play region's rises: row 0 is 12 px flatter than the cover's, so
+ * its arch peak clears the harvest ribbon's bottom edge entirely (the
+ * peak used to dip a couple of pixels behind the banner, which read as a
+ * graze at 256x160 even though the bough passed below it). The cover
+ * keeps the taller arch: it has no ribbon, and its leftmost chip needs
+ * the bough high above it. */
+export const BOUGH_RISE_PLAY = [8, 20, 20];
+export const BOUGH_PEAK = [0.38, 0.47, 0.58];
 /** Per-row downward shift of the drawn play bough (the fruits hang from
  * BOUGH_Y, so only the branch and its stems move). Row 0 drops 6 px so
  * its ink clears the harvest ribbon's bottom edge at the ribbon's edges;

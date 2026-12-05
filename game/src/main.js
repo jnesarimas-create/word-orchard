@@ -1,4 +1,4 @@
-// WORD ORCHARD Rev 7 — entry bootstrapper: builds the orchard, renderer and random source.
+// WORD ORCHARD Rev 8 — entry bootstrapper: builds the orchard, renderer and random source.
 import { createOrchard } from './orchard.js';
 import { createRenderer } from './render.js';
 import { createRandom } from './random.js';

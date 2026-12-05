@@ -1,6 +1,4 @@
-// The orchard: the game's rules and state, no drawing, no browser. Twelve
-// letter-fruits grow on branches; each harvest ripens the orchard one stage.
-// Unripe x1, ripe x2, overripe x3 — overripe rots next round and falls.
+// The orchard: the game's rules and state — twelve letter-fruits ripen each round (unripe x1, ripe x2, overripe x3; overripe rots next round).
 import { ripenOrchard, sproutOrchard } from './ripening.js';
 import { scoreHarvest, wordScore } from './scoring.js';
 import { bestWord, bestWordExcept, isWord, STAGE_BLOCKLIST } from './dictionary.js';
@@ -12,29 +10,29 @@ export const EVENT_OVER = 2;
 export const OVERRIPE_BONUS = 10;
 
 export function createOrchard(random, CFG) {
-  const fruits = [];
-  for (let index = 0; index < FRUITS; index += 1) {
-    fruits.push({ letter: 'A', ripe: CFG.RIPE.UNRIPE, picked: false, hinted: false, id: index });
+  const fruits = Array.from({ length: FRUITS }, (_, index) => ({ letter: 'A', ripe: CFG.RIPE.UNRIPE, picked: false, hinted: false, id: index }));
+  const state = { fruits };
+
+  /** The fifteen season fields, shared by the first build and every reset. */
+  function initState() {
+    Object.assign(state, {
+      score: 0,
+      round: 1,
+      ledger: [],
+      best: { word: '', score: 0 },
+      usedWords: new Set(),
+      overripePicks: 0,
+      rotted: 0,
+      feedback: { text: 'Pick letter-fruits to spell a word, then SUBMIT.', kind: 'info' },
+      hint: null,
+      over: false,
+      stars: 0,
+      resprouted: 0,
+      falling: [],
+      sprouts: [],
+      burst: null,
+    });
   }
-  const state = {
-    fruits,
-    picked: [],
-    score: 0,
-    round: 1,
-    ledger: [],
-    best: { word: '', score: 0 },
-    usedWords: new Set(),
-    overripePicks: 0,
-    rotted: 0,
-    feedback: { text: 'Pick letter-fruits to spell a word, then SUBMIT.', kind: 'info' },
-    hint: null,
-    over: false,
-    stars: 0,
-    resprouted: 0,
-    falling: [],
-    sprouts: [],
-    burst: null,
-  };
 
   function sprout() {
     sproutOrchard(fruits, random, CFG);
@@ -46,21 +44,7 @@ export function createOrchard(random, CFG) {
   }
 
   function reset() {
-    state.score = 0;
-    state.round = 1;
-    state.ledger = [];
-    state.best = { word: '', score: 0 };
-    state.usedWords = new Set();
-    state.overripePicks = 0;
-    state.rotted = 0;
-    state.feedback = { text: 'Pick letter-fruits to spell a word, then SUBMIT.', kind: 'info' };
-    state.hint = null;
-    state.over = false;
-    state.stars = 0;
-    state.resprouted = 0;
-    state.falling = [];
-    state.sprouts = [];
-    state.burst = null;
+    initState();
     sprout();
   }
 
@@ -91,7 +75,7 @@ export function createOrchard(random, CFG) {
     return unpick(last);
   }
 
-  /** Submit the picked word: a bad word bounces back free; a real word harvests and ripens. */
+  /** Submit the picked word. */
   function submit() {
     if (state.over) return 0;
     if (harvestWord() === null) return 0;
@@ -108,7 +92,7 @@ export function createOrchard(random, CFG) {
     while (state.picked.length > 0) unpickLast();
   }
 
-  /** Ripen every fruit one stage; rotten fruit falls, a new seed sprouts. */
+  /** Ripen every fruit one stage. */
   function ripen() {
     const pickedSet = new Set(state.picked);
     const pickedOverripe = state.picked.filter((index) => fruits[index].ripe === CFG.RIPE.OVERRIPE).length;
@@ -120,7 +104,7 @@ export function createOrchard(random, CFG) {
     state.hint = null;
   }
 
-  /** Harvest the picked word: validate, score, record, freeze the burst (null when it bounces back). */
+  /** Harvest the picked word. */
   function harvestWord() {
     const word = wordSoFar();
     if (word.length < 3) {
@@ -139,8 +123,7 @@ export function createOrchard(random, CFG) {
     const scored = scoreHarvest(fruits, picked, CFG);
     state.score += scored.total;
     recordHarvest(state, word, scored.total, scored.overripeCount);
-    // The burst carries structured fields so the ribbon prints a short bold
-    // line with a separate LONG badge instead of one long softening string.
+    // The burst prints a short bold line with a separate LONG badge.
     state.burst = {
       round: state.round,
       text: `+${scored.total}`,

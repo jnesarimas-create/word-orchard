@@ -48,9 +48,22 @@ export function stageShot(name, orchard, seed) {
       const stages = new Set(state.fruits.map((fruit) => fruit.ripe));
       if (round >= 2 && stages.has(0) && stages.has(1) && stages.has(2)) break;
     }
-    // Clean cover — empty basket (zero plucked rings, zero dotted
-    // holes) and at most one clearly separated falling rot in the grass lane.
+    // Clean cover — at most one clearly separated falling rot in the
+    // grass lane (zero plucked rings beyond the four demo fruits, zero
+    // dotted holes).
     state.falling = state.falling.slice(0, 1);
+    // Live demo: pick FIRE from this seed's cover fruits — F overripe x3
+    // (12) + I overripe x3 (3) + R unripe x1 (1) + E ripe x2 (2) = +18 in
+    // the WORD tray, with golden rings on the four fruits, so the cover
+    // demonstrates the harvest and the ripening payoff in one glance.
+    // Staging only: the game itself starts with an empty basket, and the
+    // season score below is played on a fresh orchard.
+    const demo = [['F', 2], ['I', 2], ['R', 0], ['E', 1]];
+    for (const [letter, ripe] of demo) {
+      const index = state.fruits.findIndex((fruit, i) => fruit.letter === letter && fruit.ripe === ripe && !fruit.picked);
+      if (index === -1) { orchard.clearPicked(); break; }
+      orchard.pick(index);
+    }
     // The cover's BEST HARVEST is the full-season score for this seed, played
     // on a fresh orchard so it matches the end shot's score exactly. The
     // season orchard is reset before playing, exactly as stageShot('end')
