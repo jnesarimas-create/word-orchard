@@ -60,17 +60,37 @@ export const BOUGH_Y = [140, 272, 404];
  * the span, so each branch has its own height and curve. The peaks sit in
  * the gaps between the fruits above them (row 1 peaks between the row-0
  * columns, row 2 between the row-1 columns), so a taller arch still clears
- * every fruit bottom. Rev 9: the rises are staggered per row (26/16/22)
- * and the peaks sit at different fractions (0.38/0.52/0.64), so the three
- * branches no longer read as three parallel rails at the same height. */
-export const BOUGH_RISE = [26, 16, 22];
+ * every fruit bottom. Rev 10: the rises are staggered per row (30/22/22)
+ * and the peaks sit at different fractions (0.38/0.52/0.64), and the arch
+ * is a localised Gaussian bump with a steep trunk knee and a per-row tip
+ * lift (BOUGH_TIP), so the three branches no longer read as three
+ * parallel rails at the same height. */
+export const BOUGH_RISE = [30, 22, 22];
 /** The play region's rises: row 0 is flatter and lower on the harvest
  * shot, so its arch peak keeps >= 8 px of open air under the ribbon
  * (Rev 8's peak sat 1.1 px flush under it); rows 1-2 keep their own
  * heights, and the cover keeps the taller arches: it has no ribbon, and
- * its leftmost chip needs the bough high above it. */
-export const BOUGH_RISE_PLAY = [10, 16, 22];
+ * its leftmost chip needs the bough high above it. Rev 10: row 0 stays
+ * at 10 px in play — the ribbon caps the peak, so the arch's height
+ * there comes from the localised Gaussian hump, the trunk knee and the
+ * tip lift, not from a taller rise. */
+export const BOUGH_RISE_PLAY = [10, 22, 22];
 export const BOUGH_PEAK = [0.38, 0.52, 0.64];
+/** Per-row tip lift in px: how far the branch's far end rises above its
+ * anchor line (row 0 +14, row 1 +18, row 2 +6), so the three branches
+ * end at visibly different heights instead of three parallel rails.
+ * All three lift — a droop would graze the rightmost fruit's chip. */
+export const BOUGH_TIP = [14, 18, 6];
+/** Asymmetric side forks: a tapered branch rising up-right off a bough
+ * at a fixed fraction of the span, so the silhouette breaks the rail
+ * line. Row 1 forks at the gap between the row-0 columns (u 0.22);
+ * row 2 forks at u 0.32, in the gap between the row-1 columns. Lengths
+ * differ by region (the cover's span is shorter); both tips end clear
+ * of every fruit, chip and pill — the overlap assertion proves it. */
+export const BOUGH_FORK = [
+  { row: 1, u: 0.22, angle: 50, lenPlay: 58, lenTitle: 42 },
+  { row: 2, u: 0.32, angle: 42, lenPlay: 60, lenTitle: 50 },
+];
 /** Taper per row [anchor width, tip width]: the middle bough is the
  * thickest, the top one the thinnest, so the three branches have visibly
  * different weights instead of three identical bars. */
