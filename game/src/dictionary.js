@@ -1,6 +1,6 @@
 // The wordbook: 2467 common English words the orchard accepts (3+ letters).
 // One space-separated string, split once at load; lookup is a Set.
-// Rev 3: proper nouns (months, countries, planets, names) and the
+// Proper nouns (months, countries, planets, names) and the
 // UI-ambiguous word EMPTY were struck, so no ledger or ribbon can show them.
 const WORDS_TEXT = [
   'able about above abuse ace acid act actor acute adapt add added',
@@ -268,7 +268,7 @@ function findBest(letters, valueAt, used) {
       need.set(letter, n);
     }
     if (!ok) continue;
-    // Rev 3: score the word with the BEST fruit for each letter (highest
+    // Score the word with the BEST fruit for each letter (highest
     // valueAt), not the first matching one — otherwise an overripe fruit
     // hiding behind an unripe duplicate never lifts the word's score, and
     // the picker cannot see which words actually harvest the ripest

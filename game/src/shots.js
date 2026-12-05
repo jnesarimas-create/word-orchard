@@ -5,7 +5,7 @@
 // shots are one chronological arc: title over a mid-season orchard, a live
 // basket in round 4, a frozen harvest burst in round 6, the season ledger.
 //
-// Rev 3: the title stages with an empty basket and at most one separated
+// The title stages with an empty basket and at most one separated
 // falling rot (zero plucked rings, zero collisions); the cover's BEST HARVEST
 // is the full-season score, not the mid-season one; the play preview shows
 // the total including the LONG bonus; the harvest word is a thematic 6+
@@ -48,7 +48,7 @@ export function stageShot(name, orchard, seed) {
       const stages = new Set(state.fruits.map((fruit) => fruit.ripe));
       if (round >= 2 && stages.has(0) && stages.has(1) && stages.has(2)) break;
     }
-    // Rev 3: clean cover — empty basket (zero plucked rings, zero dotted
+    // Clean cover — empty basket (zero plucked rings, zero dotted
     // holes) and at most one clearly separated falling rot in the grass lane.
     state.falling = state.falling.slice(0, 1);
     // The cover's BEST HARVEST is the full-season score for this seed, played
@@ -63,7 +63,7 @@ export function stageShot(name, orchard, seed) {
   }
   if (name === 'play') {
     for (let round = 0; round < 3; round += 1) orchard.autopilotRound();
-    // Rev 3: zero stale falling rot from the previous round.
+    // Zero stale falling rot from the previous round.
     state.falling = [];
     // Round 4, live basket: a crisp 5–6 letter word with overripe fruit,
     // leaving at least one unpicked overripe fruit on the branch.

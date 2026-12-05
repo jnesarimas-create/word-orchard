@@ -1,12 +1,4 @@
-// WORD ORCHARD Rev 6 — entry bootstrapper. The game lives in the domain
-// modules (orchard, ripening, scoring, dictionary, season) and the app
-// wiring in app.js, which loads last. This file only builds the orchard,
-// the renderer and the random source and hands them to runApp.
-//
-// ?seed=N fixes the orchard. ?shot=start|play|harvest|end (with &seed=N)
-// stages that scene instead of running the loop, paints it twice and sets
-// window.__shotReady for a screenshot. Staged shots paint with a fixed clock
-// (600 ms) so the overripe halo always freezes in the same phase.
+// WORD ORCHARD Rev 7 — entry bootstrapper: builds the orchard, renderer and random source.
 import { createOrchard } from './orchard.js';
 import { createRenderer } from './render.js';
 import { createRandom } from './random.js';

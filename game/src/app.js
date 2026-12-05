@@ -36,7 +36,7 @@ export function runApp({ canvas, status, orchard, renderer, seed, shot }) {
       painted += 1;
       if (painted < 2) requestAnimationFrame(paint);
       else {
-        // Rev 3: expose the frame's sprite layout for the overlap assertion.
+        // Expose the frame's sprite layout for the overlap assertion.
         window.__layout = renderer.getLayout();
         window.__shot = { name, best: scene.best, screen: scene.screen };
         window.__shotReady = true;

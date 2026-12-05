@@ -31,9 +31,10 @@ export const VOWELS = 'AEIOU';
 
 /** Letters the orchard never holds twice at once: one J is a gift, two is a dead board. */
 export const RARE = 'JQXZKVW';
-/** Rev 4 combined rare-letter cap: at most ONE of J/Q/X/Z on the board, at
+/** Combined rare-letter cap: at most ONE of J/Q/X/Z on the board, at
  * most TWO rare letters in total (including K/V/W), and never Z and W
- * together (Rev 3 capped per letter, so a board could hold Z and W at once). */
+ * together (an earlier cap was per letter, so a board could hold Z and W
+ * at once). */
 export const RARE_TOP = 'JQXZ';
 export const RARE_ALL = 'JQXZKVW';
 export const MAX_RARE_TOP = 1;
@@ -47,21 +48,39 @@ export const BEST_KEY = 'word-orchard-best';
 /** Bough rows (pitch 127) and the harvest crate, moved down to open a 62 px
  * grass drop lane (bottom-fruit bottom 484 → crate top 548) where rotten
  * fruit can fall without ever touching a live fruit, a badge or the crate.
- * Rev 6: the pitch is set by the clearance budget — a fruit hangs 42px
- * below its bough and is at most 48px in radius, so the bough below must
- * peak at least 12px under the fruit bottoms above it (pitch >= 42 + 48 +
- * rise + 20). Row 0's fruit tops sit 2px below the harvest ribbon
- * (y 86-132); the gentle 16-18px arch rise keeps every bough in its own
- * band, clear of the dotted plucked slots and the fruit bottoms above. */
+ * The pitch is set by the clearance budget — a fruit hangs 42px below its
+ * bough and is at most 48px in radius, so the bough below must peak at
+ * least 12px under the fruit bottoms above it (pitch >= 42 + 48 + rise +
+ * 20). Row 0's fruit tops sit below the harvest ribbon (y 86-122); the
+ * gentle 12-16px arch rise keeps every bough in its own band, clear of
+ * the dotted plucked slots and the fruit bottoms above. */
 export const BOUGH_Y = [140, 267, 394];
-/** Rev 5: bough arches RISE from their lower-edge anchors instead of sagging
- * — per-row peak height above the anchor line and the peak's position along
- * the span, so each branch has its own height and curve. Rev 6: the rise is
- * only 16-18px, so no arch grazes the fruit bottoms above it. */
+/** Bough arches RISE from their lower-edge anchors instead of sagging —
+ * per-row peak height above the anchor line and the peak's position along
+ * the span, so each branch has its own height and curve. */
 export const BOUGH_RISE = [18, 16, 16];
+/** The play region's rises: row 0 is 6 px flatter than the cover's, so its
+ * arch clears the harvest ribbon's bottom edge at the ribbon's left and
+ * right edges (the peak still dips a couple of pixels behind the banner —
+ * depth, not a collision). The cover keeps the taller arch: it has no
+ * ribbon, and its leftmost chip needs the bough high above it. */
+export const BOUGH_RISE_PLAY = [12, 16, 16];
 export const BOUGH_PEAK = [0.38, 0.62, 0.48];
+/** Per-row downward shift of the drawn play bough (the fruits hang from
+ * BOUGH_Y, so only the branch and its stems move). Row 0 drops 6 px so
+ * its ink clears the harvest ribbon's bottom edge at the ribbon's edges;
+ * the stems stay visible (4 px at the bough's ends). The cover's boughs
+ * do not shift: they have no ribbon, and the shift would eat the chip
+ * clearance on the cover's leftmost fruit. */
+export const BOUGH_Y_OFF = [6, 0, 0];
 /** How far a fruit hangs below its bough (fruit centre = bough + HANG_OFFSET). */
+/** Row-0 fruits hang 6 px lower on gameplay shots, so the overripe halo
+ * (16 px above the fruit top) and leaf tuft clear the harvest ribbon's
+ * bottom edge. 6 px is the most the row below allows: the row-0 fruit
+ * bottoms stay clear of the row-1 bough peaks by the overlap assertion.
+ * The cover has no ribbon, so its row 0 hangs at the plain offset. */
 export const HANG_OFFSET = 42;
+export const ROW0_DROP = 6;
 export const BASKET = { x: 120, y: 548, w: 1040, h: 88 };
 export const BTN = {
   submit: { x: 856, y: 564, w: 120, h: 52 },
@@ -76,8 +95,11 @@ export const FALLING_RADIUS = 28;
  * clears Row 3 (bottom 484) and the crate top (548); lane slots sit in the
  * gaps between the Row-3 fruits. */
 export const LANE_Y = 516;
-/** Golden harvest ribbon: a slim band between the HUD and the top bough. */
-export const RIBBON = { y: 86, h: 46, w: 860 };
+/** Golden harvest ribbon: a slim band between the HUD and the top bough.
+ * 36 px tall (y 86-122): the bottom edge sits clear of the row-0 bough's
+ * ink at the ribbon's left and right edges and of every halo and leaf
+ * tuft below it, while the top stays 2 px clear of the HUD band. */
+export const RIBBON = { y: 86, h: 36, w: 860 };
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 export const SERIF = "Georgia, 'Times New Roman', 'DejaVu Serif', serif";

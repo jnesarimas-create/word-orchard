@@ -1,22 +1,14 @@
-// The orchard: the game's rules and state, with no drawing and no browser in it.
-// Twelve letter-fruits grow on branches. Each round the player picks fruits to
-// spell a word and submits it; the orchard then ripens one stage. Unripe pays
-// x1, ripe x2, overripe x3 — but overripe fruit rots next round and falls.
-// Ten rounds make one season; the harvest is scored against par. A word
-// harvested once is spent for the season, so the ledger never repeats.
-// Rev 4: imports lead with the domain modules (orchard → ripening →
-// scoring → dictionary → season); dictionary is a word list, so it follows
-// the ripening and scoring rules.
+// The orchard: the game's rules and state, no drawing, no browser. Twelve
+// letter-fruits grow on branches; each harvest ripens the orchard one stage.
+// Unripe x1, ripe x2, overripe x3 — overripe rots next round and falls.
 import { ripenOrchard, sproutOrchard } from './ripening.js';
 import { scoreHarvest, wordScore } from './scoring.js';
 import { bestWord, bestWordExcept, isWord, STAGE_BLOCKLIST } from './dictionary.js';
 import { finishSeason, recordHarvest } from './season.js';
 
-export const FRUITS = 12; // COLS * ROWS, fixed by the 4x3 orchard
+export const FRUITS = 12;
 export const EVENT_HARVEST = 1;
 export const EVENT_OVER = 2;
-/** Rev 3: extra points per overripe fruit in a picked word, so overripe
- * fruit gets harvested instead of rotting. */
 export const OVERRIPE_BONUS = 10;
 
 export function createOrchard(random, CFG) {
@@ -44,7 +36,6 @@ export function createOrchard(random, CFG) {
     burst: null,
   };
 
-  /** Fill the orchard: 4+ vowels, a mix of unripe and ripe fruit, caps obeyed. */
   function sprout() {
     sproutOrchard(fruits, random, CFG);
     state.picked = [];
@@ -100,13 +91,7 @@ export function createOrchard(random, CFG) {
     return unpick(last);
   }
 
-  /**
-   * Submit the picked word. A short, unknown or already-harvested word bounces
-   * back with feedback and costs nothing; a real word harvests, ripens the
-   * orchard and advances the round. Returns an event flag. It sits with the
-   * other public actions (pick/unpick) ahead of the harvest/ripen helpers it
-   * calls, so the core loop reads first.
-   */
+  /** Submit the picked word: a bad word bounces back free; a real word harvests and ripens. */
   function submit() {
     if (state.over) return 0;
     if (harvestWord() === null) return 0;
@@ -125,11 +110,6 @@ export function createOrchard(random, CFG) {
 
   /** Ripen every fruit one stage; rotten fruit falls, a new seed sprouts. */
   function ripen() {
-    // Rev 3: a harvested fruit does not rot. The ripen still advances and
-    // replaces the picked overripe fruits with fresh seeds (board dynamics
-    // unchanged), but only fruit left on the branch counts toward Rotted
-    // and falls — otherwise every overripe harvest would also be tallied
-    // as rot, which is why Rev 2 read Rotted: 41 against 22 overripe picks.
     const pickedSet = new Set(state.picked);
     const pickedOverripe = state.picked.filter((index) => fruits[index].ripe === CFG.RIPE.OVERRIPE).length;
     const result = ripenOrchard(fruits, random, CFG);
@@ -140,11 +120,7 @@ export function createOrchard(random, CFG) {
     state.hint = null;
   }
 
-  /**
-   * Harvest the picked word: validate it, score it, record it, freeze the
-   * burst the renderer shows, then ripen the orchard and advance the round.
-   * Returns null when the word bounces back with feedback instead.
-   */
+  /** Harvest the picked word: validate, score, record, freeze the burst (null when it bounces back). */
   function harvestWord() {
     const word = wordSoFar();
     if (word.length < 3) {
@@ -163,9 +139,8 @@ export function createOrchard(random, CFG) {
     const scored = scoreHarvest(fruits, picked, CFG);
     state.score += scored.total;
     recordHarvest(state, word, scored.total, scored.overripeCount);
-    // Rev 4: the burst carries structured fields so the ribbon can print a
-    // short bold line ("+36 · CAPITAL · ×3 OVERRIPE") with a separate LONG
-    // badge instead of one long softening string.
+    // The burst carries structured fields so the ribbon prints a short bold
+    // line with a separate LONG badge instead of one long softening string.
     state.burst = {
       round: state.round,
       text: `+${scored.total}`,
@@ -267,7 +242,7 @@ export function createOrchard(random, CFG) {
     return pickWord(exclude, 0);
   }
 
-  /** Rev 3: the hint/autopilot picker — overripe fruit is worth +30 per
+  /** The hint/autopilot picker — overripe fruit is worth +30 per
    * fruit on top of its letter value, and UI-ambiguous words are never
    * harvested. */
   function pickBestWordByOverripe(exclude) {
