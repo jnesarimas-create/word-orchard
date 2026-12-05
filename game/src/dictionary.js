@@ -225,6 +225,18 @@ export function isWord(word) {
  * and its score, or null when nothing in the wordbook fits.
  */
 export function bestWord(letters, valueAt) {
+  return findBest(letters, valueAt, null);
+}
+
+/**
+ * Best word that has not been harvested yet this season: the autopilot and
+ * the hint both use this, so a season's ledger never repeats a word.
+ */
+export function bestWordExcept(letters, valueAt, used) {
+  return findBest(letters, valueAt, used);
+}
+
+function findBest(letters, valueAt, used) {
   // Orchard letters arrive uppercase; the wordbook is lowercase.
   const have = new Map();
   for (const letter of letters) {
@@ -234,6 +246,7 @@ export function bestWord(letters, valueAt) {
   let best = null;
   for (const word of WORDS) {
     if (word.length > letters.length) continue;
+    if (used !== null && used.has(word.toUpperCase())) continue;
     const need = new Map();
     let ok = true;
     for (const letter of word) {
@@ -243,10 +256,10 @@ export function bestWord(letters, valueAt) {
     }
     if (!ok) continue;
     let score = 0;
-    const used = new Map();
+    const taken = new Map();
     for (const letter of word) {
-      const at = letters.findIndex((entry, i) => entry.toLowerCase() === letter && (used.get(i) ?? 0) === 0);
-      used.set(at, 1);
+      const at = letters.findIndex((entry, i) => entry.toLowerCase() === letter && (taken.get(i) ?? 0) === 0);
+      taken.set(at, 1);
       score += valueAt(at);
     }
     if (best === null || score > best.score || (score === best.score && word.length > best.word.length)) {

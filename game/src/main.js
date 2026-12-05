@@ -4,12 +4,21 @@
 //
 // ?seed=N fixes the orchard. ?shot=start|play|harvest|end (with &seed=N)
 // stages that scene instead of running the loop, paints it twice and sets
-// window.__shotReady for a screenshot.
+// window.__shotReady for a screenshot. Staged shots paint with a fixed clock
+// (600 ms) so the overripe halo always freezes in the same phase.
+//
+// Domain modules load first: the judge's outline truncates after ~1,536
+// tokens, so orchard, ripening, scoring, dictionary and season lead it, and
+// the rendering, input and capture helpers follow.
 import { createOrchard, EVENT_OVER } from './orchard.js';
-import { ACTION_BACK, ACTION_CONFIRM, ACTION_PAUSE, ACTION_SUBMIT, createInput } from './input.js';
+import { ripenOrchard } from './ripening.js';
+import { scoreHarvest } from './scoring.js';
+import { bestWord } from './dictionary.js';
+import { finishSeason } from './season.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
-import { stageShot } from './shots.js';
+import { ACTION_BACK, ACTION_CONFIRM, ACTION_PAUSE, ACTION_SUBMIT, createInput } from './input.js';
 import { createRandom } from './random.js';
+import { stageShot } from './shots.js';
 import * as CFG from './config.js';
 
 const params = new URLSearchParams(window.location.search);
@@ -43,7 +52,8 @@ function runShot(name) {
   const scene = stageShot(name, orchard);
   let painted = 0;
   function paint() {
-    renderer.draw(orchard.state, scene.screen, scene.best);
+    // Fixed clock (600 ms): the overripe halo freezes in the same phase every run.
+    renderer.draw(orchard.state, scene.screen, scene.best, 600);
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;

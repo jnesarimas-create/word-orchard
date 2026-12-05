@@ -21,7 +21,7 @@ export const LETTER_VALUE = {
   K: 5, J: 8, X: 8, Q: 10, Z: 10,
 };
 
-/** Weighted draw bag: 55 tiles, vowels guaranteed separately (see orchard.js). */
+/** Weighted draw bag: 55 tiles, vowels guaranteed separately (see ripening.js). */
 export const BAG =
   'AAAA' + 'EEEEE' + 'III' + 'OOO' + 'UU' +
   'RRR' + 'TTT' + 'NNN' + 'SSS' + 'LLL' +
@@ -29,27 +29,50 @@ export const BAG =
   'F' + 'Y' + 'W' + 'K' + 'V' + 'J' + 'X' + 'Z' + 'Q';
 export const VOWELS = 'AEIOU';
 
+/** Letters the orchard never holds twice at once: one J is a gift, two is a dead board. */
+export const RARE = 'JQXZKVW';
+export const VOWEL_FLOOR = 4;
+export const MAX_RARE = 1;
+export const MAX_CONSONANT = 2;
+
 export const BEST_KEY = 'word-orchard-best';
 
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+export const SERIF = "Georgia, 'Times New Roman', 'DejaVu Serif', serif";
+
+/** Fruit bodies by ripeness: light fruit + dark ink, or deep fruit + ivory ink. */
+export const FRUIT_FILL = ['#b8d97a', '#f2c14e', '#b3271e', '#6b4a35'];
+export const FRUIT_INK = ['#1e3d12', '#3a2408', '#fff8e6', '#d8c0a8'];
+export const FRUIT_RING = ['#4e8a2f', '#c98f1f', '#7e1a12', '#4a3223'];
+export const FRUIT_RADIUS = [46, 54, 58, 50];
 
 export const PALETTE = {
-  backdrop: '#0a1f14',
-  skyTop: '#16351f',
-  skyBottom: '#0a1f14',
-  ground: '#0d2a18',
-  panel: 'rgba(8, 26, 16, 0.92)',
-  panelEdge: '#2e5c38',
-  cream: '#f7f0d8',
-  muted: '#b9c9a8',
+  backdrop: '#141f0e',
+  skyTop: '#e9b949',
+  skyMid: '#b98f3e',
+  skyBottom: '#5d7a35',
+  foliage: '#3d5c26',
+  foliageLight: '#6d8f3f',
+  ground: '#3a2c17',
+  bough: '#4a3018',
+  boughLight: '#8a6238',
+  leaf: '#4e8a2f',
+  panel: '#f7efda',
+  panelEdge: '#8a6a3c',
+  ink: '#2e2113',
+  inkSoft: '#5c4a2e',
+  cream: '#fff8e6',
+  muted: '#d8e0b8',
   gold: '#f2b84b',
   goldDeep: '#c98f1f',
-  teal: '#3fe0c5',
-  red: '#e85a4f',
+  teal: '#2fbfa8',
+  tealDark: '#1d7a6c',
+  red: '#d94f3d',
+  crimson: '#b3271e',
   green: '#7ec850',
   greenDeep: '#4a8c2f',
   brown: '#8a6a4a',
-  dim: '#5c6e57',
+  dim: '#9aa88a',
   tile: '#234d2c',
   tileEdge: '#3f7a48',
   button: '#2e7d32',

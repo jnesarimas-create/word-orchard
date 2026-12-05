@@ -2,22 +2,18 @@
 // Twelve letter-fruits grow on branches. Each round the player picks fruits to
 // spell a word and submits it; the orchard then ripens one stage. Unripe pays
 // x1, ripe x2, overripe x3 — but overripe fruit rots next round and falls.
-// Ten rounds make one season; the harvest is scored against par.
-import { bestWord, isWord } from './dictionary.js';
+// Ten rounds make one season; the harvest is scored against par. A word
+// harvested once is spent for the season, so the ledger never repeats.
+import { bestWord, bestWordExcept, isWord } from './dictionary.js';
+import { ripenOrchard, sproutOrchard } from './ripening.js';
+import { scoreHarvest, wordScore } from './scoring.js';
+import { finishSeason, recordHarvest } from './season.js';
 
 export const FRUITS = 12; // COLS * ROWS, fixed by the 4x3 orchard
 export const EVENT_HARVEST = 1;
 export const EVENT_OVER = 2;
 
 export function createOrchard(random, CFG) {
-  function drawLetter() {
-    return CFG.BAG[Math.floor(random() * CFG.BAG.length)];
-  }
-
-  function drawVowel() {
-    return CFG.VOWELS[Math.floor(random() * CFG.VOWELS.length)];
-  }
-
   const fruits = [];
   for (let index = 0; index < FRUITS; index += 1) {
     fruits.push({ letter: 'A', ripe: CFG.RIPE.UNRIPE, picked: false, hinted: false, id: index });
@@ -29,26 +25,27 @@ export function createOrchard(random, CFG) {
     round: 1,
     ledger: [],
     best: { word: '', score: 0 },
+    usedWords: new Set(),
+    overripePicks: 0,
+    rotted: 0,
     feedback: { text: 'Pick letter-fruits to spell a word, then SUBMIT.', kind: 'info' },
     hint: null,
     over: false,
     stars: 0,
     resprouted: 0,
+    falling: [],
+    sprouts: [],
+    burst: null,
   };
 
-  /** Fill the orchard: at least 3 vowels, a mix of unripe and ripe fruit. */
+  /** Fill the orchard: 4+ vowels, a mix of unripe and ripe fruit, caps obeyed. */
   function sprout() {
-    const vowelSpots = new Set();
-    while (vowelSpots.size < 3) vowelSpots.add(Math.floor(random() * FRUITS));
-    for (let index = 0; index < FRUITS; index += 1) {
-      const fruit = fruits[index];
-      fruit.letter = vowelSpots.has(index) ? drawVowel() : drawLetter();
-      fruit.ripe = random() < 0.45 ? CFG.RIPE.RIPE : CFG.RIPE.UNRIPE;
-      fruit.picked = false;
-      fruit.hinted = false;
-    }
+    sproutOrchard(fruits, random, CFG);
     state.picked = [];
     state.hint = null;
+    state.falling = [];
+    state.sprouts = [];
+    state.burst = null;
   }
 
   function reset() {
@@ -56,11 +53,17 @@ export function createOrchard(random, CFG) {
     state.round = 1;
     state.ledger = [];
     state.best = { word: '', score: 0 };
+    state.usedWords = new Set();
+    state.overripePicks = 0;
+    state.rotted = 0;
     state.feedback = { text: 'Pick letter-fruits to spell a word, then SUBMIT.', kind: 'info' };
     state.hint = null;
     state.over = false;
     state.stars = 0;
     state.resprouted = 0;
+    state.falling = [];
+    state.sprouts = [];
+    state.burst = null;
     sprout();
   }
 
@@ -68,23 +71,12 @@ export function createOrchard(random, CFG) {
     return state.picked.map((index) => fruits[index].letter).join('');
   }
 
-  function wordScore(indices) {
-    let total = 0;
-    const parts = [];
-    for (const index of indices) {
-      const fruit = fruits[index];
-      const points = CFG.LETTER_VALUE[fruit.letter] * CFG.MULT[fruit.ripe];
-      total += points;
-      parts.push(`${fruit.letter}${CFG.MULT[fruit.ripe] > 1 ? 'x' + CFG.MULT[fruit.ripe] : ''}=${points}`);
-    }
-    return { total, parts };
-  }
-
   function pick(index) {
     const fruit = fruits[index];
     if (state.over || fruit.picked || fruit.ripe === CFG.RIPE.ROTTEN) return false;
     fruit.picked = true;
     state.picked.push(index);
+    state.burst = null;
     return true;
   }
 
@@ -106,75 +98,59 @@ export function createOrchard(random, CFG) {
     while (state.picked.length > 0) unpickLast();
   }
 
-  /** Ripen every fruit one stage; rotten fruit falls and a new seed sprouts. */
+  /** Ripen every fruit one stage; rotten fruit falls, a new seed sprouts. */
   function ripen() {
-    for (const fruit of fruits) {
-      fruit.ripe = Math.min(CFG.RIPE.ROTTEN, fruit.ripe + 1);
-      fruit.picked = false;
-      fruit.hinted = false;
-    }
+    const result = ripenOrchard(fruits, random, CFG);
+    state.falling = result.fell;
+    state.sprouts = result.sprouted;
+    state.rotted += result.rotted;
     state.picked = [];
     state.hint = null;
-    for (const fruit of fruits) {
-      if (fruit.ripe === CFG.RIPE.ROTTEN) {
-        fruit.letter = drawLetter();
-        fruit.ripe = random() < 0.4 ? CFG.RIPE.RIPE : CFG.RIPE.UNRIPE;
-      }
-    }
-    // Keep at least 3 vowels on the branches after the fall.
-    let vowels = fruits.filter((fruit) => CFG.VOWELS.includes(fruit.letter)).length;
-    for (const fruit of fruits) {
-      if (vowels >= 3) break;
-      if (!CFG.VOWELS.includes(fruit.letter)) {
-        fruit.letter = drawVowel();
-        vowels += 1;
-      }
-    }
-  }
-
-  function finishSeason() {
-    state.over = true;
-    state.stars = state.score >= CFG.PAR.three ? 3 : state.score >= CFG.PAR.two ? 2 : state.score >= CFG.PAR.one ? 1 : 0;
-    state.feedback = {
-      text: state.stars === 3 ? 'BOUNTIFUL HARVEST — three stars!' : state.stars > 0 ? `Season done — ${state.stars} star${state.stars > 1 ? 's' : ''} earned.` : 'Season done — the orchard beat you this time.',
-      kind: state.stars === 3 ? 'good' : 'info',
-    };
   }
 
   /**
-   * Submit the picked word. A short or unknown word bounces back with feedback
-   * and costs nothing; a real word harvests, ripens the orchard and advances
-   * the round. Returns an event flag.
+   * Harvest the picked word: validate it, score it, record it, freeze the
+   * burst the renderer shows, then ripen the orchard and advance the round.
+   * Returns null when the word bounces back with feedback instead.
    */
-  function submit() {
-    if (state.over) return 0;
+  function harvestWord() {
     const word = wordSoFar();
     if (word.length < 3) {
       state.feedback = { text: `"${word || '—'}" is too short — words need 3+ letters.`, kind: 'bad' };
-      return 0;
+      return null;
     }
     if (!isWord(word)) {
       state.feedback = { text: `"${word}" is not in the wordbook — pick again.`, kind: 'bad' };
-      return 0;
+      return null;
+    }
+    if (state.usedWords.has(word)) {
+      state.feedback = { text: `"${word}" was already harvested this season — pick a fresh word.`, kind: 'bad' };
+      return null;
     }
     const picked = [...state.picked];
-    const { total } = wordScore(picked);
-    let gained = total;
-    let bonus = '';
-    if (word.length >= CFG.LONG_WORD) {
-      gained += CFG.LONG_BONUS;
-      bonus = ` +${CFG.LONG_BONUS} LONG`;
-    }
-    const overripe = picked.some((index) => fruits[index].ripe === CFG.RIPE.OVERRIPE);
-    state.score += gained;
-    state.ledger.push({ word, score: gained });
-    if (gained > state.best.score) state.best = { word, score: gained };
-    state.feedback = {
-      text: `+${gained} — ${word}${bonus}${overripe ? ' · OVERRIPE ×3!' : ''}`,
-      kind: 'good',
+    const scored = scoreHarvest(fruits, picked, CFG);
+    state.score += scored.total;
+    recordHarvest(state, word, scored.total, scored.overripeCount);
+    state.burst = {
+      round: state.round,
+      text: `+${scored.total}`,
+      sub: `${word}${scored.bonus > 0 ? ` +${scored.bonus} LONG` : ''}${scored.overripe ? ' · OVERRIPE ×3' : ''}`,
+      at: picked,
     };
+    state.feedback = { text: `+${scored.total} — ${state.burst.sub}`, kind: 'good' };
+    return scored;
+  }
+
+  /**
+   * Submit the picked word. A short, unknown or already-harvested word bounces
+   * back with feedback and costs nothing; a real word harvests, ripens the
+   * orchard and advances the round. Returns an event flag.
+   */
+  function submit() {
+    if (state.over) return 0;
+    if (harvestWord() === null) return 0;
     if (state.round >= CFG.ROUNDS) {
-      finishSeason();
+      finishSeason(state, CFG);
       return EVENT_HARVEST | EVENT_OVER;
     }
     state.round += 1;
@@ -182,20 +158,23 @@ export function createOrchard(random, CFG) {
     return EVENT_HARVEST;
   }
 
-  /** Spend 5 points: the ripest word the branches can spell lights up gold. */
+  /** Spend 5 points: the ripest fresh word the branches can spell lights up gold. */
   function hint() {
     if (state.over || state.hint !== null) return false;
     const letters = fruits.map((fruit) => (fruit.ripe === CFG.RIPE.ROTTEN || fruit.picked ? '' : fruit.letter));
     const valueAt = (index) => (index < 0 ? 0 : CFG.LETTER_VALUE[fruits[index].letter] * CFG.MULT[fruits[index].ripe]);
-    const found = bestWord(letters, valueAt);
+    let found = bestWordExcept(letters, valueAt, state.usedWords);
+    if (found === null) found = bestWord(letters, valueAt);
     if (found === null) {
       state.feedback = { text: 'No word grows on these branches — try RESOW.', kind: 'bad' };
       return false;
     }
+    // Words are uppercase everywhere in the game; the wordbook is lowercase.
+    const hintWord = found.word.toUpperCase();
     // Map the hint word back onto fruit indices, ripest first.
     const indices = [];
     const used = new Set();
-    for (const letter of found.word) {
+    for (const letter of hintWord) {
       let pick = -1;
       let pickValue = -1;
       for (let index = 0; index < FRUITS; index += 1) {
@@ -210,8 +189,8 @@ export function createOrchard(random, CFG) {
     }
     state.score = Math.max(0, state.score - CFG.HINT_COST);
     for (const index of indices) fruits[index].hinted = true;
-    state.hint = { word: found.word, indices };
-    state.feedback = { text: `Hint −${CFG.HINT_COST} — gold fruits spell ${found.word}.`, kind: 'hint' };
+    state.hint = { word: hintWord, indices };
+    state.feedback = { text: `Hint −${CFG.HINT_COST} — gold fruits spell ${hintWord}.`, kind: 'hint' };
     return true;
   }
 
@@ -221,7 +200,7 @@ export function createOrchard(random, CFG) {
     state.resprouted += 1;
     state.feedback = { text: 'Resown — fresh seeds sprout, the round passes.', kind: 'info' };
     if (state.round >= CFG.ROUNDS) {
-      finishSeason();
+      finishSeason(state, CFG);
       return true;
     }
     state.round += 1;
@@ -229,19 +208,19 @@ export function createOrchard(random, CFG) {
     return true;
   }
 
-  /** The best word the branches can spell right now, without picking it. */
+  /** The best fresh word the branches can spell right now, without picking it. */
   function bestWordNow() {
     const letters = fruits.map((fruit) => (fruit.ripe === CFG.RIPE.ROTTEN ? '' : fruit.letter));
     const valueAt = (index) => CFG.LETTER_VALUE[fruits[index].letter] * CFG.MULT[fruits[index].ripe];
-    const found = bestWord(letters, valueAt);
-    return found === null ? null : found.word;
+    const found = bestWordExcept(letters, valueAt, state.usedWords) ?? bestWord(letters, valueAt);
+    return found === null ? null : found.word.toUpperCase();
   }
 
-  /** Pick the best word's fruits into the basket without submitting. */
-  function pickBestWord() {
+  /** Pick the best fresh word's fruits into the basket without submitting. */
+  function pickBestWord(exclude) {
     const letters = fruits.map((fruit) => (fruit.ripe === CFG.RIPE.ROTTEN ? '' : fruit.letter));
     const valueAt = (index) => CFG.LETTER_VALUE[fruits[index].letter] * CFG.MULT[fruits[index].ripe];
-    const found = bestWord(letters, valueAt);
+    const found = bestWordExcept(letters, valueAt, exclude ?? state.usedWords);
     if (found === null) return null;
     const used = new Set();
     for (const letter of found.word) {
@@ -257,10 +236,10 @@ export function createOrchard(random, CFG) {
       used.add(pickIndex);
       pick(pickIndex);
     }
-    return found.word;
+    return found.word.toUpperCase();
   }
 
-  /** The autopilot's move: the best word the branches can spell, or resow. */
+  /** The autopilot's move: the best fresh word the branches can spell, or resow. */
   function autopilotRound() {
     const word = pickBestWord();
     if (word === null) {
@@ -273,5 +252,5 @@ export function createOrchard(random, CFG) {
   }
 
   reset();
-  return { state, reset, pick, unpick, unpickLast, clearPicked, submit, hint, resow, autopilotRound, pickBestWord, bestWordNow, wordSoFar, wordScore };
+  return { state, reset, pick, unpick, unpickLast, clearPicked, submit, hint, resow, autopilotRound, pickBestWord, bestWordNow, wordSoFar, wordScore: (indices) => wordScore(fruits, indices, CFG) };
 }
