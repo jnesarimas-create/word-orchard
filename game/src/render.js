@@ -260,15 +260,16 @@ export function createRenderer(canvas, config) {
     context.beginPath();
     context.moveTo(0, 720);
     // Left edge, root to crown: bows right as it climbs, so the trunk
-    // leans instead of standing plumb.
-    context.quadraticCurveTo(6, 460, 34, 260);
-    context.quadraticCurveTo(48, 190, 62, 148);
+    // leans instead of standing plumb. Rev 9 leans the crown further right
+    // (x 120), so the upper stretch stops reading as a vertical post.
+    context.quadraticCurveTo(14, 460, 46, 260);
+    context.quadraticCurveTo(60, 190, 72, 148);
     // Crown: rounds over to the right edge.
-    context.quadraticCurveTo(84, 128, 108, 142);
+    context.quadraticCurveTo(94, 128, 120, 142);
     // Right edge, crown to root: collars at the bough anchors, narrow
     // waists between them, widening toward the root.
-    context.quadraticCurveTo(112, 176, 102, 210);
-    context.quadraticCurveTo(96, 244, 100, 272);
+    context.quadraticCurveTo(124, 176, 112, 210);
+    context.quadraticCurveTo(106, 244, 108, 272);
     context.quadraticCurveTo(104, 306, 88, 338);
     context.quadraticCurveTo(82, 372, 92, 404);
     context.quadraticCurveTo(98, 440, 84, 480);
@@ -290,19 +291,19 @@ export function createRenderer(canvas, config) {
     context.strokeStyle = 'rgba(214, 164, 102, 0.5)';
     context.lineWidth = 4;
     context.beginPath();
-    context.moveTo(108, 142);
-    context.quadraticCurveTo(112, 176, 102, 210);
-    context.quadraticCurveTo(96, 244, 100, 272);
+    context.moveTo(120, 142);
+    context.quadraticCurveTo(124, 176, 112, 210);
+    context.quadraticCurveTo(106, 244, 108, 272);
     context.quadraticCurveTo(104, 306, 88, 338);
     context.quadraticCurveTo(82, 372, 92, 404);
     context.stroke();
     // Leaves at the crown and at each bough collar.
-    drawLeaf(72, 140, 10, -0.7, CFG.PALETTE.leaf);
-    drawLeaf(102, 150, 9, 0.8, CFG.PALETTE.foliageLight);
+    drawLeaf(82, 140, 10, -0.7, CFG.PALETTE.leaf);
+    drawLeaf(112, 150, 9, 0.8, CFG.PALETTE.foliageLight);
     drawLeaf(96, 216, 8, -0.9, CFG.PALETTE.leaf);
     drawLeaf(96, 278, 8, 0.9, CFG.PALETTE.foliageLight);
     drawLeaf(88, 410, 8, -0.9, CFG.PALETTE.leaf);
-    record({ kind: 'trunk', x: 0, y: 128, w: 112, h: 592 });
+    record({ kind: 'trunk', x: 0, y: 128, w: 124, h: 592 });
   }
 
   /** Rev 5: an arched, tapered bough — rising from its lower-edge anchors
@@ -319,23 +320,17 @@ export function createRenderer(canvas, config) {
       const x = x0 + ((x1 - x0) * i) / steps;
       pts.push([x, boughYAt(row, x, x0, x1, region)]);
     }
-    // Canopy depth: a soft dark-olive mass behind the arch apex, so the
-    // branch reads as a tree against the sky, not a wire across it.
+    // No floating canopy mass behind the apex: Rev 8's translucent
+    // ellipses read as detached blobs at 256x160, and the background
+    // canopy band already gives the depth. The branch is the arch itself.
     const peakX = x0 + (x1 - x0) * CFG.BOUGH_PEAK[row];
     const peakY = boughYAt(row, peakX, x0, x1, region);
-    context.fillStyle = 'rgba(61, 92, 38, 0.35)';
-    context.beginPath();
-    context.ellipse(peakX, peakY - 8, 130, 36, 0, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = 'rgba(109, 143, 63, 0.25)';
-    context.beginPath();
-    context.ellipse(peakX - 40, peakY - 22, 70, 22, 0, 0, Math.PI * 2);
-    context.fill();
-    // Tapered body: one round-capped segment per step, 18 px at the anchor
-    // thinning to 7 px at the tip. Each segment records its own box with
-    // its own half-width, so the assertion tests the ink, not a padded box.
+    // Tapered body: one round-capped segment per step, thick at the anchor
+    // thinning to the tip (per-row weights from BOUGH_WIDTH). Each segment
+    // records its own box with its own half-width, so the assertion tests
+    // the ink, not a padded box.
     for (let i = 0; i < steps; i += 1) {
-      const lw = 18 - (11 * i) / steps;
+      const lw = CFG.BOUGH_WIDTH[row][0] - ((CFG.BOUGH_WIDTH[row][0] - CFG.BOUGH_WIDTH[row][1]) * i) / steps;
       // The box is the stroked segment's exact bounding box: a round-capped
       // stroke extends lw/2 beyond the segment in every direction.
       const hw = lw / 2;
@@ -363,6 +358,11 @@ export function createRenderer(canvas, config) {
     for (let i = 1; i <= steps; i += 1) context.lineTo(pts[i][0], pts[i][1] - 5);
     context.stroke();
     // Twig + leaf clusters at fixed fractions, so the frame is deterministic.
+    // Rev 9: on the play region's row 0 the twigs and apex leaves are
+    // skipped — they reach up past the harvest ribbon's bottom edge and
+    // would hide behind the gold band, so the top branch stays a clean arch
+    // with >= 8 px of open air under the ribbon. Every other bough keeps them.
+    if (region === 'play' && row === 0) return;
     for (const u of [0.12, 0.35, 0.58, 0.8, 0.93]) {
       const tx = x0 + (x1 - x0) * u;
       const ty = boughYAt(row, tx, x0, x1, region);
@@ -389,9 +389,9 @@ export function createRenderer(canvas, config) {
    * drooping leaf, so overripe danger is iconic at a glance. The
    * recorded fruit circle (radius r) still bounds the body, so the
    * assertion stays conservative. */
-  function drawFruitBody(cx, cy, radius, ripe, letter, nowMs, haloMax) {
+  function drawFruitBody(cx, cy, radius, ripe, letter, nowMs, haloMax, withHalo) {
     let haloR = 0;
-    if (ripe === CFG.RIPE.OVERRIPE) {
+    if (ripe === CFG.RIPE.OVERRIPE && withHalo !== false) {
       // A warm radial glow, not a faint ring: a wide amber wash with a
       // tighter crimson core, so overripe danger reads at 256x160. The
       // glow is clamped to haloMax (the harvest ribbon's bottom edge on
@@ -517,26 +517,43 @@ export function createRenderer(canvas, config) {
       return;
     }
     // The overripe glow is clamped on a harvest frame's row 0 so its top
-    // stays 4 px clear of the ribbon's bottom edge, and everywhere to the
+    // stays 8 px clear of the ribbon's bottom edge, and everywhere to the
     // field margins, so the glow never touches an edge; everywhere else it
     // runs at full width.
     const edgeMax = Math.min(center.x - 16, CFG.FIELD.width - 16 - center.x, center.y - 16, CFG.FIELD.height - 16 - center.y);
     const haloMax = Math.min(
       isHarvestShot && region === 'play' && center.row === 0
-        ? center.y - (CFG.RIBBON.y + CFG.RIBBON.h) - 4
+        ? center.y - (CFG.RIBBON.y + CFG.RIBBON.h) - 8
         : Infinity,
       edgeMax,
     );
     const haloR = drawFruitBody(center.x, center.y, radius, fruit.ripe, fruit.letter, nowMs, haloMax);
-    // The cover's live demo selection: a picked fruit on the title screen
-    // keeps its body and wears a golden selection ring, so the harvest
-    // reads in one glance instead of showing four empty plucked rings.
-    if (region === 'title' && fruit.picked) {
-      context.strokeStyle = CFG.PALETTE.gold;
-      context.lineWidth = 4;
+    // The cover's live demo: unpicked fruits dim to ~88% while the picked
+    // FIRE fruits stay at full brightness, so the four picks leap out and
+    // the unpicked overripe O/Y read purely as red rot danger. Staged
+    // cover only — the wash rides over the body and letter, never the halo
+    // (which stays bright) or the chip (drawn later).
+    if (region === 'title' && state.picked.length > 0 && !fruit.picked) {
+      context.fillStyle = 'rgba(18, 26, 12, 0.14)';
       context.beginPath();
-      context.arc(center.x, center.y, radius + 8, 0, Math.PI * 2);
+      context.arc(center.x, center.y, radius + 2, 0, Math.PI * 2);
+      context.fill();
+    }
+    // The cover's live demo selection: a picked fruit on the title screen
+    // keeps its body and wears a crisp cream-white selection ring with its
+    // pick-order numeral, so the harvest reads in one glance instead of
+    // showing four empty plucked rings. Cream, not gold: gold reads as
+    // another overripe halo at 256x160, and the audit counted 6 glowing
+    // fruits for a 4-letter word. The numeral sits inside the fruit's
+    // top-left, clear of the letter and the shoulder chip.
+    if (region === 'title' && fruit.picked) {
+      context.strokeStyle = '#fffdf5';
+      context.lineWidth = 5;
+      context.beginPath();
+      context.arc(center.x, center.y, radius + 9, 0, Math.PI * 2);
       context.stroke();
+      const order = state.picked.indexOf(index) + 1;
+      text(String(order), center.x - radius * 0.55, center.y - radius * 0.55 + 5, 14, CFG.FRUIT_INK[fruit.ripe], 'center', 'bold ');
     }
     // The glow and leaf tuft are part of the fruit's silhouette, so they
     // are recorded with it — the ribbon and bough assertions test them.
@@ -554,9 +571,11 @@ export function createRenderer(canvas, config) {
     // 38x22 high-contrast badge. The badge sits 6 px down and 5 px in
     // from the upper-right rim, so there is air between it and the bough
     // above and it clears the fruit's right leaf tuft; the shoulder sits
-    // clear of the letter below and the pill beside it.
+    // clear of the letter below and the pill beside it. Row 0 drops a
+    // further 6 px: its bough sits 15 px lower in play, so the badge needs
+    // the extra room to keep >= 6 px of air to the branch.
     const chipX = center.x + radius * 0.58 - 5;
-    const chipY = center.y - radius * 0.62 + 6;
+    const chipY = center.y - radius * 0.62 + (center.row === 0 ? 12 : 6);
     if (fruit.ripe === CFG.RIPE.RIPE) {
       chip(chipX, chipY, '×2', CFG.PALETTE.gold, CFG.PALETTE.ink, '#8a6a1f');
       record({ kind: 'chip', origin: index, x: chipX - 19, y: chipY - 11, w: 38, h: 22 });
@@ -566,12 +585,12 @@ export function createRenderer(canvas, config) {
       record({ kind: 'chip', origin: index, x: chipX - 19, y: chipY - 11, w: 38, h: 22 });
       if (index === firstOverripe) {
         // ROTS NEXT rides in a dark-crimson pill centred in the clear
-        // inter-column gap beside its fruit, raised 16 px above the fruit's
+        // inter-column gap beside its fruit, 8 px above the fruit's
         // centre so it floats in open space between the two boughs. A
-        // dropped pill would collide with the rising bough below it
-        // (measured overlap 10–20 px), while a raised pill clears the
-        // bough above by >= 24 px and the bough below by >= 12 px on
-        // every row.
+        // higher pill would graze the lowered row-0 bough above it, while
+        // a dropped pill would collide with the rising bough below it
+        // (measured overlap 10–20 px) — 8 px clears the bough above by
+        // >= 12 px and the bough below by >= 12 px on every row.
         const row = center.row;
         const col = index % 4;
         const cols = COLS_X[region][row];
@@ -582,7 +601,7 @@ export function createRenderer(canvas, config) {
           ? center.x + (cols[col + 1] - cols[col]) / 2
           : center.x - (cols[col] - cols[col - 1]) / 2);
         const side = col < 3 ? 'right' : 'left';
-        const box = { x: gapCenter(side) - w / 2, y: center.y - 16 - h / 2, w, h };
+        const box = { x: gapCenter(side) - w / 2, y: center.y - 8 - h / 2, w, h };
         context.fillStyle = '#8a1a12';
         roundRect(box.x, box.y, box.w, box.h, 9);
         context.fill();
@@ -732,6 +751,16 @@ export function createRenderer(canvas, config) {
       const radius = CFG.FALLING_RADIUS;
       const fx = slots.get(entry.index);
       const fy = CFG.LANE_Y;
+      // A dotted fall arc above the drop, so the rot reads as falling, not
+      // parked: a faint dotted arch in the clear gap between the Row-3
+      // fruits, well above the fruit itself.
+      context.strokeStyle = 'rgba(232, 213, 184, 0.5)';
+      context.lineWidth = 2;
+      context.setLineDash([2, 5]);
+      context.beginPath();
+      context.arc(fx, fy - 30, 20, Math.PI, Math.PI * 2);
+      context.stroke();
+      context.setLineDash([]);
       record({ kind: 'falling', origin: entry.index, cx: fx, cy: fy, r: radius });
       context.save();
       context.translate(fx, fy);
@@ -774,8 +803,10 @@ export function createRenderer(canvas, config) {
     record({ kind: 'hud', x: 0, y: 0, w: CFG.FIELD.width, h: 84 });
     const roundShown = state.burst !== null ? state.burst.round : Math.min(state.round, 10);
     context.textBaseline = 'top';
-    text(`SCORE ${state.score}`, 24, 18, 34, CFG.PALETTE.cream, 'left', 'bold ');
-    text(`ROUND ${roundShown} / 10`, CFG.FIELD.width / 2, 18, 28, CFG.PALETTE.muted, 'center', 'bold ');
+    // Rev 9: the top bar reads ~15% heavier — SCORE up a size, ROUND and
+    // PAR up a size and in a brighter tint, so the strip punches at 250 px.
+    text(`SCORE ${state.score}`, 24, 16, 38, CFG.PALETTE.cream, 'left', 'bold ');
+    text(`ROUND ${roundShown} / 10`, CFG.FIELD.width / 2, 18, 31, '#eef3d8', 'center', 'bold ');
     for (let dot = 0; dot < 10; dot += 1) {
       const x = CFG.FIELD.width / 2 - 90 + dot * 20;
       context.fillStyle = dot < roundShown - (state.over ? 0 : 1) || (state.over && dot < 10) ? CFG.PALETTE.gold : '#2e4a33';
@@ -783,7 +814,7 @@ export function createRenderer(canvas, config) {
       context.arc(x, 62, 6, 0, Math.PI * 2);
       context.fill();
     }
-    text(`PAR ${CFG.PAR.three}`, CFG.FIELD.width - 24, 18, 28, CFG.PALETTE.muted, 'right', 'bold ');
+    text(`PAR ${CFG.PAR.three}`, CFG.FIELD.width - 24, 18, 31, '#eef3d8', 'right', 'bold ');
     const barX = CFG.FIELD.width - 244;
     const barW = 220;
     context.fillStyle = '#1d3a24';
@@ -860,11 +891,41 @@ export function createRenderer(canvas, config) {
         total += CFG.LETTER_VALUE[fruit.letter] * CFG.MULT[fruit.ripe];
       }
       const bonus = word.length >= CFG.LONG_WORD ? CFG.LONG_BONUS : 0;
+      const contributions = state.picked.map((index) => {
+        const fruit = state.fruits[index];
+        return String(CFG.LETTER_VALUE[fruit.letter] * CFG.MULT[fruit.ripe]);
+      }).join('+');
+      context.textBaseline = 'alphabetic';
+      if (!withButtons) {
+        // The cover's demo summary: a vertically centred crimson pill naming
+        // the payoff multiplier beside a larger golden total, with the
+        // per-letter contributions underneath — Rev 8's tiny top-aligned
+        // equation collapsed into an unreadable faint gray line at 256x160.
+        const maxMult = Math.max(...state.picked.map((index) => CFG.MULT[state.fruits[index].ripe]));
+        const pillLabel = maxMult >= 3 ? 'OVERRIPE ×3' : maxMult >= 2 ? 'RIPE ×2' : null;
+        let summaryX = x + 12;
+        if (pillLabel !== null) {
+          const pillW = textWidth(pillLabel, 15, 'bold ') + 24;
+          const pillY = box.y + (box.h - 28) / 2;
+          context.fillStyle = maxMult >= 3 ? CFG.PALETTE.crimson : CFG.PALETTE.goldDeep;
+          roundRect(summaryX, pillY, pillW, 28, 10);
+          context.fill();
+          context.strokeStyle = maxMult >= 3 ? '#7e1a12' : '#8a6a1f';
+          context.lineWidth = 2;
+          roundRect(summaryX, pillY, pillW, 28, 10);
+          context.stroke();
+          text(pillLabel, summaryX + pillW / 2, pillY + 20, 15, CFG.PALETTE.cream, 'center', 'bold ');
+          summaryX += pillW + 12;
+        }
+        text(`+${total + bonus}`, summaryX, box.y + 56, 34, CFG.PALETTE.gold, 'left', 'bold ');
+        const sub = bonus > 0 ? `${contributions} + ${bonus} LONG` : contributions;
+        text(sub, summaryX, box.y + 76, 13, '#e8d5b8', 'left');
+        return;
+      }
       const breakdown = state.picked.map((index) => {
         const fruit = state.fruits[index];
         return `${fruit.letter}${CFG.LETTER_VALUE[fruit.letter]}×${CFG.MULT[fruit.ripe]}`;
       }).join(' + ');
-      context.textBaseline = 'alphabetic';
       context.font = `14px ${CFG.FONT}`;
       const breakdownX = x + 12;
       if (context.measureText(breakdown).width < previewX - 12 - breakdownX) {
@@ -1055,7 +1116,9 @@ export function createRenderer(canvas, config) {
     ];
     for (let i = 0; i < rules.length; i += 1) {
       const ruleY = py + 268 + i * 44;
-      drawFruitBody(px + 52, ruleY, 15, rules[i][0], rules[i][1], nowMs);
+      // Rev 9: the overripe icon on rule 3 draws with NO halo — Rev 8's
+      // glow bled behind the "B" of "Beat", unbalancing the bullet.
+      drawFruitBody(px + 52, ruleY, 15, rules[i][0], rules[i][1], nowMs, undefined, i !== 2);
       text(rules[i][2], px + 78, ruleY + 6, 17, CFG.PALETTE.ink, 'left', 'bold ');
     }
     text('Click or type · Enter submits · Backspace undoes', cx, py + 402, 14, CFG.PALETTE.inkSoft, 'center');
