@@ -31,6 +31,13 @@ export const VOWELS = 'AEIOU';
 
 /** Letters the orchard never holds twice at once: one J is a gift, two is a dead board. */
 export const RARE = 'JQXZKVW';
+/** Rev 4 combined rare-letter cap: at most ONE of J/Q/X/Z on the board, at
+ * most TWO rare letters in total (including K/V/W), and never Z and W
+ * together (Rev 3 capped per letter, so a board could hold Z and W at once). */
+export const RARE_TOP = 'JQXZ';
+export const RARE_ALL = 'JQXZKVW';
+export const MAX_RARE_TOP = 1;
+export const MAX_RARE_TOTAL = 2;
 export const VOWEL_FLOOR = 4;
 export const MAX_RARE = 1;
 export const MAX_CONSONANT = 2;
@@ -41,6 +48,11 @@ export const BEST_KEY = 'word-orchard-best';
  * grass drop lane (bottom-fruit bottom 486 → crate top 548) where rotten
  * fruit can fall without ever touching a live fruit, a badge or the crate. */
 export const BOUGH_Y = [148, 262, 376];
+/** Rev 5: bough arches RISE from their lower-edge anchors instead of sagging
+ * — per-row peak height above the anchor line and the peak's position along
+ * the span, so each branch has its own height and curve. */
+export const BOUGH_RISE = [36, 28, 32];
+export const BOUGH_PEAK = [0.38, 0.62, 0.48];
 export const BASKET = { x: 120, y: 548, w: 1040, h: 88 };
 export const BTN = {
   submit: { x: 856, y: 564, w: 120, h: 52 },
@@ -49,9 +61,12 @@ export const BTN = {
 };
 export const RESOW = { x: 1000, y: 652, w: 140, h: 32 };
 
-/** Falling rot: small (r28) and straight below its own hang point. */
+/** Falling rot: small (r28), straight into the grass drop lane. */
 export const FALLING_RADIUS = 28;
-export const FALLING_DROP = 88;
+/** Rev 5: the grass drop lane every falling rotten fruit lands in — cy 516
+ * clears Row 3 (bottom 486) and the crate top (548); lane slots sit in the
+ * gaps between the Row-3 fruits. */
+export const LANE_Y = 516;
 /** Golden harvest ribbon: a slim band between the HUD and the top bough. */
 export const RIBBON = { y: 86, h: 46, w: 860 };
 
