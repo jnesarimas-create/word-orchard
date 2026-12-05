@@ -1,4 +1,4 @@
-// WORD ORCHARD Rev 8 — the make.fun word-game entry (Node 22, standard library
+// WORD ORCHARD Rev 9 — the make.fun word-game entry (Node 22, standard library
 // only): the game is this directory's game/ folder, plain static files a desktop
 // browser loads offline (game/index.html and its ES modules, no library and no
 // network request), and the program hands it in. It copies game/ and
