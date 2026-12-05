@@ -60,23 +60,29 @@ export const BOUGH_Y = [140, 272, 404];
  * the span, so each branch has its own height and curve. The peaks sit in
  * the gaps between the fruits above them (row 1 peaks between the row-0
  * columns, row 2 between the row-1 columns), so a taller arch still clears
- * every fruit bottom. */
-export const BOUGH_RISE = [20, 20, 20];
-/** The play region's rises: row 0 is 12 px flatter than the cover's, so
- * its arch peak clears the harvest ribbon's bottom edge entirely (the
- * peak used to dip a couple of pixels behind the banner, which read as a
- * graze at 256x160 even though the bough passed below it). The cover
- * keeps the taller arch: it has no ribbon, and its leftmost chip needs
- * the bough high above it. */
-export const BOUGH_RISE_PLAY = [8, 20, 20];
-export const BOUGH_PEAK = [0.38, 0.47, 0.58];
+ * every fruit bottom. Rev 9: the rises are staggered per row (26/16/22)
+ * and the peaks sit at different fractions (0.38/0.52/0.64), so the three
+ * branches no longer read as three parallel rails at the same height. */
+export const BOUGH_RISE = [26, 16, 22];
+/** The play region's rises: row 0 is flatter and lower on the harvest
+ * shot, so its arch peak keeps >= 8 px of open air under the ribbon
+ * (Rev 8's peak sat 1.1 px flush under it); rows 1-2 keep their own
+ * heights, and the cover keeps the taller arches: it has no ribbon, and
+ * its leftmost chip needs the bough high above it. */
+export const BOUGH_RISE_PLAY = [10, 16, 22];
+export const BOUGH_PEAK = [0.38, 0.52, 0.64];
+/** Taper per row [anchor width, tip width]: the middle bough is the
+ * thickest, the top one the thinnest, so the three branches have visibly
+ * different weights instead of three identical bars. */
+export const BOUGH_WIDTH = [[15, 6], [20, 7], [17, 6]];
 /** Per-row downward shift of the drawn play bough (the fruits hang from
- * BOUGH_Y, so only the branch and its stems move). Row 0 drops 6 px so
- * its ink clears the harvest ribbon's bottom edge at the ribbon's edges;
- * the stems stay visible (4 px at the bough's ends). The cover's boughs
- * do not shift: they have no ribbon, and the shift would eat the chip
- * clearance on the cover's leftmost fruit. */
-export const BOUGH_Y_OFF = [6, 0, 0];
+ * BOUGH_Y, so only the branch and its stems move). Row 0 drops 15 px so
+ * its arch peak keeps >= 8 px of open air under the harvest ribbon's
+ * bottom edge at the ribbon's edges; the branch passes just behind the
+ * row-0 fruit crowns, which reads as depth. The cover's boughs do not
+ * shift: they have no ribbon, and the shift would eat the chip clearance
+ * on the cover's leftmost fruit. */
+export const BOUGH_Y_OFF = [15, 0, 0];
 /** How far a fruit hangs below its bough (fruit centre = bough + HANG_OFFSET). */
 /** Row-0 fruits hang 6 px lower on gameplay shots, so the overripe halo
  * (16 px above the fruit top) and leaf tuft clear the harvest ribbon's
