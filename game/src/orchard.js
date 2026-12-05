@@ -104,7 +104,7 @@ export function createOrchard(random, CFG) {
     state.hint = null;
   }
 
-  /** Harvest the picked word. */
+  /** Harvest the picked word, fully. */
   function harvestWord() {
     const word = wordSoFar();
     if (word.length < 3) {
@@ -137,7 +137,7 @@ export function createOrchard(random, CFG) {
     return scored;
   }
 
-  /** Spend 5 points: the ripest fresh word the branches can spell lights up gold. */
+  // Spend 5 points: the ripest fresh word the branches can spell lights up gold.
   function hint() {
     if (state.over || state.hint !== null) return false;
     const letters = fruits.map((fruit) => (fruit.ripe === CFG.RIPE.ROTTEN || fruit.picked ? '' : fruit.letter));
