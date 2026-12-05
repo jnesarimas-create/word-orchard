@@ -49,14 +49,19 @@ function saveBest(value) {
 }
 
 function runShot(name) {
-  const scene = stageShot(name, orchard);
+  const scene = stageShot(name, orchard, seed);
   let painted = 0;
   function paint() {
     // Fixed clock (600 ms): the overripe halo freezes in the same phase every run.
     renderer.draw(orchard.state, scene.screen, scene.best, 600);
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
-    else window.__shotReady = true;
+    else {
+      // Rev 3: expose the frame's sprite layout for the overlap assertion.
+      window.__layout = renderer.getLayout();
+      window.__shot = { name, best: scene.best, screen: scene.screen };
+      window.__shotReady = true;
+    }
   }
   requestAnimationFrame(paint);
 }

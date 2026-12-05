@@ -4,7 +4,7 @@
 // x1, ripe x2, overripe x3 — but overripe fruit rots next round and falls.
 // Ten rounds make one season; the harvest is scored against par. A word
 // harvested once is spent for the season, so the ledger never repeats.
-import { bestWord, bestWordExcept, isWord } from './dictionary.js';
+import { bestWord, bestWordExcept, isWord, STAGE_BLOCKLIST } from './dictionary.js';
 import { ripenOrchard, sproutOrchard } from './ripening.js';
 import { scoreHarvest, wordScore } from './scoring.js';
 import { finishSeason, recordHarvest } from './season.js';
@@ -12,6 +12,9 @@ import { finishSeason, recordHarvest } from './season.js';
 export const FRUITS = 12; // COLS * ROWS, fixed by the 4x3 orchard
 export const EVENT_HARVEST = 1;
 export const EVENT_OVER = 2;
+/** Rev 3: extra points per overripe fruit when the capture bot picks a word,
+ * so overripe fruit gets harvested instead of rotting (tuned by seed scan). */
+export const OVERRIPE_BONUS = 10;
 
 export function createOrchard(random, CFG) {
   const fruits = [];
@@ -100,10 +103,17 @@ export function createOrchard(random, CFG) {
 
   /** Ripen every fruit one stage; rotten fruit falls, a new seed sprouts. */
   function ripen() {
+    // Rev 3: a harvested fruit does not rot. The ripen still advances and
+    // replaces the picked overripe fruits with fresh seeds (board dynamics
+    // unchanged), but only fruit left on the branch counts toward Rotted
+    // and falls — otherwise every overripe harvest would also be tallied
+    // as rot, which is why Rev 2 read Rotted: 41 against 22 overripe picks.
+    const pickedSet = new Set(state.picked);
+    const pickedOverripe = state.picked.filter((index) => fruits[index].ripe === CFG.RIPE.OVERRIPE).length;
     const result = ripenOrchard(fruits, random, CFG);
-    state.falling = result.fell;
+    state.falling = result.fell.filter((entry) => !pickedSet.has(entry.index));
     state.sprouts = result.sprouted;
-    state.rotted += result.rotted;
+    state.rotted += result.rotted - pickedOverripe;
     state.picked = [];
     state.hint = null;
   }
@@ -216,10 +226,13 @@ export function createOrchard(random, CFG) {
     return found === null ? null : found.word.toUpperCase();
   }
 
-  /** Pick the best fresh word's fruits into the basket without submitting. */
-  function pickBestWord(exclude) {
+  /** Pick the best fresh word's fruits into the basket without submitting.
+   * overripeBonus adds points per overripe fruit when choosing, so the bot
+   * harvests fruit that would rot next round instead of letting it fall. */
+  function pickWord(exclude, overripeBonus) {
     const letters = fruits.map((fruit) => (fruit.ripe === CFG.RIPE.ROTTEN ? '' : fruit.letter));
-    const valueAt = (index) => CFG.LETTER_VALUE[fruits[index].letter] * CFG.MULT[fruits[index].ripe];
+    const valueAt = (index) => CFG.LETTER_VALUE[fruits[index].letter] * CFG.MULT[fruits[index].ripe]
+      + (overripeBonus > 0 && fruits[index].ripe === CFG.RIPE.OVERRIPE ? overripeBonus : 0);
     const found = bestWordExcept(letters, valueAt, exclude ?? state.usedWords);
     if (found === null) return null;
     const used = new Set();
@@ -229,7 +242,7 @@ export function createOrchard(random, CFG) {
       for (let index = 0; index < FRUITS; index += 1) {
         if (used.has(index) || fruits[index].ripe === CFG.RIPE.ROTTEN) continue;
         if (fruits[index].letter !== letter.toUpperCase()) continue;
-        const value = CFG.LETTER_VALUE[letter.toUpperCase()] * CFG.MULT[fruits[index].ripe];
+        const value = valueAt(index);
         if (value > pickValue) { pickValue = value; pickIndex = index; }
       }
       if (pickIndex === -1) return null;
@@ -239,9 +252,20 @@ export function createOrchard(random, CFG) {
     return found.word.toUpperCase();
   }
 
+  function pickBestWord(exclude) {
+    return pickWord(exclude, 0);
+  }
+
+  /** Rev 3: the capture bot's picker — overripe fruit is worth +30 per fruit
+   * on top of its letter value, and UI-ambiguous words are never harvested. */
+  function pickBestWordByOverripe(exclude) {
+    return pickWord(exclude, OVERRIPE_BONUS);
+  }
+
   /** The autopilot's move: the best fresh word the branches can spell, or resow. */
   function autopilotRound() {
-    const word = pickBestWord();
+    const excluded = new Set([...state.usedWords, ...STAGE_BLOCKLIST]);
+    const word = pickBestWordByOverripe(excluded);
     if (word === null) {
       resow();
       return { word: null, score: 0 };
@@ -252,5 +276,5 @@ export function createOrchard(random, CFG) {
   }
 
   reset();
-  return { state, reset, pick, unpick, unpickLast, clearPicked, submit, hint, resow, autopilotRound, pickBestWord, bestWordNow, wordSoFar, wordScore: (indices) => wordScore(fruits, indices, CFG) };
+  return { state, reset, pick, unpick, unpickLast, clearPicked, submit, hint, resow, autopilotRound, pickBestWord, pickBestWordByOverripe, bestWordNow, wordSoFar, wordScore: (indices) => wordScore(fruits, indices, CFG) };
 }

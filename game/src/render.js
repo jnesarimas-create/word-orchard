@@ -12,18 +12,10 @@ export const SCREEN_PLAY = 'play';
 export const SCREEN_PAUSED = 'paused';
 export const SCREEN_OVER = 'over';
 
-const BOUGH_Y = [150, 262, 374];
 const COLS_X = {
   play: [[170, 460, 750, 1040], [310, 600, 890, 1130], [170, 460, 750, 1040]],
   title: [[100, 290, 480, 660], [190, 380, 550, 670], [100, 290, 480, 660]],
 };
-const BASKET = { x: 120, y: 496, w: 1040, h: 88 };
-const BTN = {
-  submit: { x: 856, y: 512, w: 120, h: 52 },
-  clear: { x: 984, y: 512, w: 80, h: 52 },
-  hint: { x: 1072, y: 512, w: 80, h: 52 },
-};
-const RESOW = { x: 1000, y: 600, w: 140, h: 32 };
 
 const FOLIAGE = [
   [60, 90, 70], [130, 40, 46], [1240, 120, 64], [1180, 50, 40],
@@ -34,7 +26,7 @@ function hangPoints(region) {
   const points = [];
   for (let row = 0; row < 3; row += 1) {
     for (let col = 0; col < 4; col += 1) {
-      points.push({ x: COLS_X[region][row][col], y: BOUGH_Y[row] + 52, boughY: BOUGH_Y[row] });
+      points.push({ x: COLS_X[region][row][col], y: CFG.BOUGH_Y[row] + 52, boughY: CFG.BOUGH_Y[row], row });
     }
   }
   return points;
@@ -73,9 +65,9 @@ export function createRenderer(canvas, config) {
   /** Which fruit (index) or button ('submit' | 'clear' | 'hint' | 'resow') sits at the field point. */
   function hitAt(x, y) {
     for (const name of ['submit', 'clear', 'hint']) {
-      if (inRect(x, y, BTN[name])) return { button: name };
+      if (inRect(x, y, CFG.BTN[name])) return { button: name };
     }
-    if (inRect(x, y, RESOW)) return { button: 'resow' };
+    if (inRect(x, y, CFG.RESOW)) return { button: 'resow' };
     const points = hangPoints('play');
     for (let index = 0; index < points.length; index += 1) {
       const center = points[index];
@@ -95,6 +87,27 @@ export function createRenderer(canvas, config) {
     context.fillStyle = color;
     context.textAlign = align || 'left';
     context.fillText(value, x, y);
+  }
+
+  /** Rev 3: per-frame sprite layout for the automated overlap assertion.
+   * Every solid sprite records a circle ({kind, cx, cy, r}) or a box
+   * ({kind, x, y, w, h}); background (boughs, stems, leaves, ground,
+   * foliage), text inside its own panel/crate, hint rings and burst juice
+   * are decorative and are not recorded. `origin` ties a chip/label to the
+   * fruit it belongs to, so the assertion can allow a badge to sit on its
+   * own fruit while forbidding it to touch any other sprite. */
+  let layout = [];
+  function record(item) {
+    layout.push(item);
+  }
+  function textWidth(value, size, weight, family) {
+    const key = `${weight || ''}${size}${family || ''}`;
+    if (!fonts.has(key)) fonts.set(key, `${weight || ''}${size}px ${family || CFG.FONT}`);
+    context.font = fonts.get(key);
+    return context.measureText(value).width;
+  }
+  function getLayout() {
+    return layout;
   }
 
   function roundRect(x, y, w, h, r) {
@@ -160,8 +173,15 @@ export function createRenderer(canvas, config) {
     context.moveTo(x0 + 8, y - 4);
     context.bezierCurveTo(x0 + (x1 - x0) * 0.3, y + 8, x0 + (x1 - x0) * 0.65, y - 16, x1 - 8, y);
     context.stroke();
+    // Second, thinner highlight on a slightly different curve: the taper.
+    context.strokeStyle = 'rgba(255, 236, 170, 0.35)';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(x0 + 16, y - 7);
+    context.bezierCurveTo(x0 + (x1 - x0) * 0.35, y + 4, x0 + (x1 - x0) * 0.6, y - 18, x1 - 16, y - 3);
+    context.stroke();
     // Twig + leaf clusters, fixed so the frame is deterministic.
-    for (const [tx, ty, angle] of [[x0 + 90, y - 4, -0.6], [x0 + (x1 - x0) * 0.55, y + 6, 0.5], [x1 - 110, y - 2, -0.4]]) {
+    for (const [tx, ty, angle] of [[x0 + 90, y - 4, -0.6], [x0 + (x1 - x0) * 0.55, y + 6, 0.5], [x1 - 110, y - 2, -0.4], [x0 + (x1 - x0) * 0.22, y - 6, 0.7], [x0 + (x1 - x0) * 0.8, y + 8, -0.7]]) {
       context.strokeStyle = CFG.PALETTE.bough;
       context.lineWidth = 4;
       context.beginPath();
@@ -169,6 +189,31 @@ export function createRenderer(canvas, config) {
       context.lineTo(tx + 16, ty - 18);
       context.stroke();
       drawLeaf(tx + 20, ty - 20, 12, angle, CFG.PALETTE.leaf);
+      drawLeaf(tx + 26, ty - 12, 9, angle + 0.5, '#6d8f3f');
+    }
+  }
+
+  /** Dark-bark trunk slabs at both ends of the orchard: the boughs merge
+   * into them instead of floating as straight bars. Background, not recorded. */
+  function drawTrunks(x0, x1) {
+    const top = CFG.BOUGH_Y[0] - 42;
+    const bottom = CFG.BOUGH_Y[2] + 96;
+    for (const [tx, tw] of [[x0 - 58, 70], [x1 - 12, 70]]) {
+      context.fillStyle = '#3a2412';
+      roundRect(tx, top, tw, bottom - top, 16);
+      context.fill();
+      context.strokeStyle = '#241608';
+      context.lineWidth = 2;
+      roundRect(tx, top, tw, bottom - top, 16);
+      context.stroke();
+      context.strokeStyle = 'rgba(138, 98, 56, 0.6)';
+      context.lineWidth = 2;
+      for (const lx of [tx + 18, tx + 36, tx + 52]) {
+        context.beginPath();
+        context.moveTo(lx, top + 12);
+        context.bezierCurveTo(lx - 6, top + 110, lx + 8, top + 220, lx - 2, bottom - 14);
+        context.stroke();
+      }
     }
   }
 
@@ -232,6 +277,8 @@ export function createRenderer(canvas, config) {
     const fruit = state.fruits[index];
     const center = hangPoints(region)[index];
     const radius = CFG.FRUIT_RADIUS[fruit.ripe];
+    // Record the fruit even when picked: the dashed ring marks the same spot.
+    record({ kind: 'fruit', index, cx: center.x, cy: center.y, r: radius });
     // Stem from the bough to the fruit, with a leaf.
     context.strokeStyle = CFG.PALETTE.bough;
     context.lineWidth = 4;
@@ -260,13 +307,20 @@ export function createRenderer(canvas, config) {
     } else {
       text('✕', center.x, center.y + radius - 6, 17, '#c9a586', 'center', 'bold ');
     }
+    // Rev 3: multiplier chips sit at the fruit's lower-right, clear of the
+    // row above and of the fruit's own letter, so badges never touch a fruit.
     if (fruit.ripe === CFG.RIPE.RIPE) {
-      chip(center.x + radius - 8, center.y - radius - 2, '×2', CFG.PALETTE.gold, CFG.PALETTE.ink);
+      chip(center.x + radius - 12, center.y + radius - 18, '×2', CFG.PALETTE.gold, CFG.PALETTE.ink);
+      record({ kind: 'chip', origin: index, x: center.x + radius - 29, y: center.y + radius - 28, w: 34, h: 20 });
     }
     if (fruit.ripe === CFG.RIPE.OVERRIPE) {
-      chip(center.x + radius - 8, center.y - radius - 2, '×3!', CFG.PALETTE.red, CFG.PALETTE.cream);
+      chip(center.x + radius - 12, center.y + radius - 18, '×3!', CFG.PALETTE.red, CFG.PALETTE.cream);
+      record({ kind: 'chip', origin: index, x: center.x + radius - 29, y: center.y + radius - 28, w: 34, h: 20 });
       if (index === firstOverripe) {
-        text('ROTS NEXT', center.x, center.y + radius + 18, 12, '#ffb3a6', 'center', 'bold ');
+        const label = 'ROTS NEXT';
+        const w = textWidth(label, 12, 'bold ');
+        text(label, center.x, center.y + radius + 18, 12, '#ffb3a6', 'center', 'bold ');
+        record({ kind: 'label', text: label, origin: index, x: center.x - w / 2, y: center.y + radius + 6, w, h: 12 });
       }
     }
     if (fruit.hinted) {
@@ -278,6 +332,7 @@ export function createRenderer(canvas, config) {
       context.stroke();
       context.setLineDash([]);
       text('★', center.x, center.y - radius - 16, 22, CFG.PALETTE.gold, 'center', 'bold ');
+      record({ kind: 'label', text: '★', origin: index, x: center.x - 11, y: center.y - radius - 38, w: 22, h: 22 });
     }
     if (state.sprouts.includes(index)) {
       drawLeaf(center.x - 14, center.y - radius - 2, 9, -0.9, '#9ed46a');
@@ -286,31 +341,39 @@ export function createRenderer(canvas, config) {
   }
 
   function chip(cx, cy, label, fill, ink) {
+    // Rev 3: a compact 34x20 badge, tucked to the fruit's lower-right edge.
+    // The title region's last two columns sit only 120 px apart, so a 44 px
+    // badge protrudes into the neighbouring fruit — this one clears it.
     context.fillStyle = fill;
-    roundRect(cx - 20, cy - 15, 44, 26, 8);
+    roundRect(cx - 17, cy - 10, 34, 20, 7);
     context.fill();
     context.strokeStyle = 'rgba(20, 14, 6, 0.4)';
     context.lineWidth = 1.5;
-    roundRect(cx - 20, cy - 15, 44, 26, 8);
+    roundRect(cx - 17, cy - 10, 34, 20, 7);
     context.stroke();
-    text(label, cx, cy + 5, 17, ink, 'center', 'bold ');
+    text(label, cx, cy + 5, 15, ink, 'center', 'bold ');
   }
 
   function drawFalling(state, region) {
-    // Falls land short of the next bough and draw small, so a falling fruit
-    // never sits on the row below it; the label flips left near the edge.
+    // Rev 3: a rotten fruit falls straight below its own hang point into the
+    // open grass lane — never sideways onto the row below, never onto the
+    // crate. Small (r28) with a short vertical trail, so the drop lane reads
+    // as depth, not as a collision. The label says ROTTED: rot costs the
+    // harvest opportunity, never points.
     const regionRight = region === 'title' ? 742 : CFG.FIELD.width;
     for (const entry of state.falling) {
       const center = hangPoints(region)[entry.index];
-      const radius = Math.round(CFG.FRUIT_RADIUS[CFG.RIPE.ROTTEN] * 0.8);
-      const fx = center.x + 30;
-      const fy = center.y + 64;
+      const radius = CFG.FALLING_RADIUS;
+      const fx = center.x;
+      const fy = center.y + CFG.FALLING_DROP;
+      record({ kind: 'falling', origin: entry.index, cx: fx, cy: fy, r: radius });
+      record({ kind: 'trail', origin: entry.index, x: fx - 2, y: center.y + 20, w: 4, h: fy - radius * 0.5 - (center.y + 20) });
       context.strokeStyle = 'rgba(216, 192, 168, 0.55)';
       context.lineWidth = 2;
       context.setLineDash([5, 6]);
       context.beginPath();
-      context.moveTo(center.x, center.y + radius * 0.6);
-      context.quadraticCurveTo(center.x + 44, center.y + 52, fx, fy - radius * 0.5);
+      context.moveTo(center.x, center.y + 20);
+      context.lineTo(fx, fy - radius * 0.5);
       context.stroke();
       context.setLineDash([]);
       context.save();
@@ -333,14 +396,28 @@ export function createRenderer(canvas, config) {
       context.arc(fx + 2, fy - radius - 12, 10, 0, Math.PI * 2);
       context.arc(fx + 20, fy - radius - 4, 7, 0, Math.PI * 2);
       context.fill();
-      const labelX = fx + 34 + 48 > regionRight ? fx - 58 : fx + 34;
-      text('-ROT', labelX, fy - radius - 2, 15, '#e8d5b8', 'left', 'bold ');
+      // ROTTED label: below the falling fruit on rows 0–1, to its right on
+      // the bottom row (clear of the crate), flipping left near the edge.
+      const label = 'ROTTED';
+      const w = textWidth(label, 13, 'bold ');
+      const row = Math.floor(entry.index / 4);
+      if (row < 2) {
+        text(label, fx, fy + 46, 13, '#e8d5b8', 'center', 'bold ');
+        record({ kind: 'label', text: label, origin: entry.index, x: fx - w / 2, y: fy + 33, w, h: 13 });
+      } else if (fx + 34 + w > regionRight) {
+        text(label, fx - 34, fy + 5, 13, '#e8d5b8', 'right', 'bold ');
+        record({ kind: 'label', text: label, origin: entry.index, x: fx - 34 - w, y: fy - 8, w, h: 13 });
+      } else {
+        text(label, fx + 34, fy + 5, 13, '#e8d5b8', 'left', 'bold ');
+        record({ kind: 'label', text: label, origin: entry.index, x: fx + 34, y: fy - 8, w, h: 13 });
+      }
     }
   }
 
   function drawHud(state) {
     context.fillStyle = 'rgba(16, 24, 10, 0.5)';
     context.fillRect(0, 0, CFG.FIELD.width, 84);
+    record({ kind: 'hud', x: 0, y: 0, w: CFG.FIELD.width, h: 84 });
     const roundShown = state.burst !== null ? state.burst.round : Math.min(state.round, 10);
     context.textBaseline = 'top';
     text(`SCORE ${state.score}`, 24, 18, 34, CFG.PALETTE.cream, 'left', 'bold ');
@@ -374,7 +451,8 @@ export function createRenderer(canvas, config) {
   }
 
   function drawBasket(state, rect, withButtons) {
-    const box = rect || BASKET;
+    const box = rect || CFG.BASKET;
+    record({ kind: 'crate', x: box.x, y: box.y, w: box.w, h: box.h });
     // Woven harvest crate: warm planks, darker gaps, corner posts.
     context.fillStyle = '#6b4a2a';
     roundRect(box.x, box.y, box.w, box.h, 12);
@@ -408,6 +486,7 @@ export function createRenderer(canvas, config) {
       if (CFG.MULT[fruit.ripe] > 1) {
         text(`×${CFG.MULT[fruit.ripe]}`, x + tile / 2, box.y + (box.h - tile) / 2 + tile - 4, 13, CFG.FRUIT_INK[fruit.ripe], 'center', 'bold ');
       }
+      record({ kind: 'tile', x, y: box.y + (box.h - tile) / 2, w: tile, h: tile });
       x += tile + gap;
     }
     if (picked.length === 0) {
@@ -421,6 +500,9 @@ export function createRenderer(canvas, config) {
         const fruit = state.fruits[index];
         total += CFG.LETTER_VALUE[fruit.letter] * CFG.MULT[fruit.ripe];
       }
+      // Rev 3: the headline preview is the TOTAL including the LONG bonus,
+      // so it matches the end ledger verbatim (2-play +41 = 4-end COMMENT +41).
+      const bonus = word.length >= CFG.LONG_WORD ? CFG.LONG_BONUS : 0;
       const breakdown = state.picked.map((index) => {
         const fruit = state.fruits[index];
         return `${fruit.letter}${CFG.LETTER_VALUE[fruit.letter]}×${CFG.MULT[fruit.ripe]}`;
@@ -431,13 +513,13 @@ export function createRenderer(canvas, config) {
       if (context.measureText(breakdown).width < 820 - breakdownX) {
         text(breakdown, breakdownX, box.y + 30, 14, '#e8d5b8', 'left');
       }
-      text(`+${total}`, 836, box.y + 56, 30, CFG.PALETTE.gold, 'right', 'bold ');
-      if (word.length >= CFG.LONG_WORD) {
-        text(`(+${CFG.LONG_BONUS} LONG)`, 836, box.y + 78, 14, CFG.PALETTE.gold, 'right', 'bold ');
+      text(`+${total + bonus}`, 836, box.y + 56, 30, CFG.PALETTE.gold, 'right', 'bold ');
+      if (bonus > 0) {
+        text(`${total} + ${bonus} LONG`, 836, box.y + 78, 14, CFG.PALETTE.gold, 'right', 'bold ');
       }
     }
     for (const name of ['submit', 'clear', 'hint']) {
-      const rect = BTN[name];
+      const rect = CFG.BTN[name];
       const label = name === 'submit' ? 'SUBMIT ⏎' : name === 'clear' ? 'CLEAR' : 'HINT −5';
       context.fillStyle = name === 'submit' ? CFG.PALETTE.button : '#24402a';
       roundRect(rect.x, rect.y, rect.w, rect.h, 10);
@@ -447,6 +529,7 @@ export function createRenderer(canvas, config) {
       roundRect(rect.x, rect.y, rect.w, rect.h, 10);
       context.stroke();
       text(label, rect.x + rect.w / 2, rect.y + 34, 20, name === 'submit' ? CFG.PALETTE.cream : CFG.PALETTE.muted, 'center', 'bold ');
+      record({ kind: 'button', x: rect.x, y: rect.y, w: rect.w, h: rect.h });
     }
   }
 
@@ -454,8 +537,8 @@ export function createRenderer(canvas, config) {
     const kind = state.feedback.kind;
     const color = kind === 'good' ? CFG.PALETTE.gold : kind === 'bad' ? CFG.PALETTE.red : kind === 'hint' ? CFG.PALETTE.teal : CFG.PALETTE.muted;
     context.textBaseline = 'alphabetic';
-    text(state.feedback.text, 24, 626, 23, color, 'left');
-    text('No word? RESOW (R)', RESOW.x + RESOW.w, 626, 20, CFG.PALETTE.muted, 'right');
+    text(state.feedback.text, 24, 668, 23, color, 'left');
+    text('No word? RESOW (R)', CFG.RESOW.x + CFG.RESOW.w, 668, 20, CFG.PALETTE.muted, 'right');
   }
 
   function drawRulesStrip() {
@@ -467,30 +550,37 @@ export function createRenderer(canvas, config) {
     const burst = state.burst;
     if (burst === null) return;
     // Juice: leaves and droplets bursting off every harvested hang-point.
+    // Any particle whose box would intersect a multiplier chip is skipped,
+    // so the burst never reads as a collision.
     const points = hangPoints('play');
+    const chipBoxes = layout.filter((item) => item.kind === 'chip');
     for (const index of burst.at) {
       const center = points[index];
       for (let k = 0; k < 6; k += 1) {
         const angle = (k / 6) * Math.PI * 2 + 0.3;
         const px = center.x + Math.cos(angle) * 74;
         const py = center.y + Math.sin(angle) * 62;
+        const box = { x: px - 10, y: py - 10, w: 20, h: 20 };
+        if (chipBoxes.some((chip) => box.x < chip.x + chip.w && chip.x < box.x + box.w && box.y < chip.y + chip.h && chip.y < box.y + box.h)) continue;
         drawLeaf(px, py, 9, angle, k % 2 === 0 ? CFG.PALETTE.leaf : CFG.PALETTE.gold);
       }
     }
-    const bw = 660;
-    const bh = 118;
+    // Rev 3: a slim golden ribbon in the clear band between the HUD and the
+    // top bough — it names the harvest without slicing a single fruit.
+    const bw = CFG.RIBBON.w;
+    const bh = CFG.RIBBON.h;
     const bx = (CFG.FIELD.width - bw) / 2;
-    const by = 196;
-    context.fillStyle = 'rgba(16, 24, 10, 0.86)';
-    roundRect(bx, by, bw, bh, 16);
+    const by = CFG.RIBBON.y;
+    context.fillStyle = '#f2c14e';
+    roundRect(bx, by, bw, bh, 14);
     context.fill();
-    context.strokeStyle = CFG.PALETTE.gold;
-    context.lineWidth = 3;
-    roundRect(bx, by, bw, bh, 16);
+    context.strokeStyle = '#8a6a1f';
+    context.lineWidth = 2;
+    roundRect(bx, by, bw, bh, 14);
     context.stroke();
     context.textBaseline = 'alphabetic';
-    text(burst.text, CFG.FIELD.width / 2, by + 62, 58, CFG.PALETTE.gold, 'center', 'bold ', CFG.SERIF);
-    text(burst.sub, CFG.FIELD.width / 2, by + 98, 24, CFG.PALETTE.cream, 'center', 'bold ');
+    text(`${burst.text} · ${burst.sub}`, CFG.FIELD.width / 2, by + 32, 30, '#2e2113', 'center', 'bold ', CFG.SERIF);
+    record({ kind: 'ribbon', x: bx, y: by, w: bw, h: bh });
   }
 
   function drawParchmentPanel(x, y, w, h) {
@@ -509,13 +599,14 @@ export function createRenderer(canvas, config) {
 
   function drawTitle(state, best, nowMs) {
     drawOrchard(state, 'title', nowMs);
-    drawBasket(state, { x: 40, y: 496, w: 660, h: 88 }, false);
+    drawBasket(state, { x: 40, y: 548, w: 660, h: 88 }, false);
     drawFalling(state, 'title');
     const px = 760;
     const py = 44;
     const pw = 480;
     const ph = 632;
     drawParchmentPanel(px, py, pw, ph);
+    record({ kind: 'panel', x: px, y: py, w: pw, h: ph });
     const cx = px + pw / 2;
     context.textBaseline = 'alphabetic';
     text('WORD ORCHARD', cx, py + 66, 40, CFG.PALETTE.ink, 'center', 'bold ', CFG.SERIF);
@@ -551,29 +642,34 @@ export function createRenderer(canvas, config) {
     roundRect(cx - 150, py + 486, 300, 58, 12);
     context.stroke();
     text('PLAY SEASON  [Space]', cx, py + 524, 22, CFG.PALETTE.cream, 'center', 'bold ');
-    text(`BEST HARVEST ${best}`, cx, py + 592, 18, CFG.PALETTE.inkSoft, 'center', 'bold ');
+    // Rev 3: the cover shows the full-season harvest with its stars — a
+    // mid-season 77 never appears on the hero again.
+    const stars = best >= CFG.PAR.three ? '★★★' : best >= CFG.PAR.two ? '★★' : best >= CFG.PAR.one ? '★' : '';
+    text(stars === '' ? `BEST HARVEST ${best}` : `BEST HARVEST ${best} ${stars}`, cx, py + 592, 18, CFG.PALETTE.inkSoft, 'center', 'bold ');
   }
 
   function drawOver(state, best) {
     const stars = '★'.repeat(state.stars) + '☆'.repeat(3 - state.stars);
-    const px = 210;
+    // Rev 3: wider card, larger type — the ledger stays crisp at 256×160.
+    const px = 90;
     const py = 84;
-    const pw = 860;
+    const pw = 1100;
     const ph = 552;
     drawParchmentPanel(px, py, pw, ph);
+    record({ kind: 'panel', modal: true, x: px, y: py, w: pw, h: ph });
     const cx = px + pw / 2;
     context.textBaseline = 'alphabetic';
-    text('SEASON COMPLETE', cx, py + 76, 48, CFG.PALETTE.goldDeep, 'center', 'bold ', CFG.SERIF);
-    text(stars, cx, py + 128, 44, CFG.PALETTE.goldDeep, 'center', 'bold ');
-    text(`SCORE ${state.score}  ·  PAR ${CFG.PAR.three}`, cx, py + 172, 26, CFG.PALETTE.ink, 'center', 'bold ');
-    text(`Best word: ${state.best.word || '—'}  +${state.best.score}`, cx, py + 210, 22, CFG.PALETTE.inkSoft, 'center');
-    text(`Overripe ×3 picks: ${state.overripePicks}  ·  Rotted: ${state.rotted}  ·  Resown: ${state.resprouted}`, cx, py + 244, 18, CFG.PALETTE.inkSoft, 'center');
+    text('SEASON COMPLETE', cx, py + 76, 54, CFG.PALETTE.goldDeep, 'center', 'bold ', CFG.SERIF);
+    text(stars, cx, py + 128, 48, CFG.PALETTE.goldDeep, 'center', 'bold ');
+    text(`SCORE ${state.score}  ·  PAR ${CFG.PAR.three}`, cx, py + 172, 30, CFG.PALETTE.ink, 'center', 'bold ');
+    text(`Best word: ${state.best.word || '—'}  +${state.best.score}`, cx, py + 210, 26, CFG.PALETTE.inkSoft, 'center');
+    text(`Overripe ×3 picks: ${state.overripePicks}  ·  Rotted: ${state.rotted}  ·  Resown: ${state.resprouted}`, cx, py + 244, 22, CFG.PALETTE.inkSoft, 'center');
     for (let row = 0; row < 5; row += 1) {
       const left = state.ledger[row];
       const right = state.ledger[row + 5];
-      const y = py + 292 + row * 32;
-      if (left) text(`${row + 1}. ${left.word} +${left.score}`, px + 90, y, 20, CFG.PALETTE.ink, 'left');
-      if (right) text(`${row + 6}. ${right.word} +${right.score}`, px + 480, y, 20, CFG.PALETTE.ink, 'left');
+      const y = py + 292 + row * 38;
+      if (left) text(`${row + 1}. ${left.word} +${left.score}`, px + 110, y, 24, CFG.PALETTE.ink, 'left');
+      if (right) text(`${row + 6}. ${right.word} +${right.score}`, px + 600, y, 24, CFG.PALETTE.ink, 'left');
     }
     text('Press Space to play again', cx, py + ph - 36, 22, CFG.PALETTE.tealDark, 'center', 'bold ');
   }
@@ -588,6 +684,7 @@ export function createRenderer(canvas, config) {
     context.fillStyle = CFG.PALETTE.panel;
     roundRect(x, y, width, height, 16);
     context.fill();
+    record({ kind: 'panel', modal: true, x, y, w: width, h: height });
     context.strokeStyle = CFG.PALETTE.panelEdge;
     context.lineWidth = 2;
     roundRect(x, y, width, height, 16);
@@ -602,7 +699,8 @@ export function createRenderer(canvas, config) {
     const points = hangPoints(region);
     const x0 = region === 'title' ? 20 : 60;
     const x1 = region === 'title' ? 722 : 1220;
-    for (let row = 0; row < 3; row += 1) drawBough(BOUGH_Y[row], x0, x1);
+    drawTrunks(x0, x1);
+    for (let row = 0; row < 3; row += 1) drawBough(CFG.BOUGH_Y[row], x0, x1);
     const firstOverripe = state.fruits.findIndex((fruit) => fruit.ripe === CFG.RIPE.OVERRIPE && !fruit.picked);
     for (let index = 0; index < points.length; index += 1) {
       drawFruit(state, index, region, nowMs, firstOverripe);
@@ -612,6 +710,7 @@ export function createRenderer(canvas, config) {
   /** Paint one frame: background, orchard, HUD, basket, feedback, then the screen panel. */
   function draw(state, screen, best, nowMs) {
     const now = nowMs === undefined ? (typeof performance !== 'undefined' ? performance.now() : 0) : nowMs;
+    layout = [];
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.fillStyle = CFG.PALETTE.backdrop;
     context.fillRect(0, 0, canvas.width, canvas.height);
@@ -639,5 +738,5 @@ export function createRenderer(canvas, config) {
 
   resize();
   window.addEventListener('resize', resize);
-  return { draw, view, toField, hitAt, resize };
+  return { draw, view, toField, hitAt, resize, getLayout };
 }

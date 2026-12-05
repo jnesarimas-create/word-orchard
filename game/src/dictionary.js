@@ -1,5 +1,7 @@
-// The wordbook: 2485 common English words the orchard accepts (3+ letters).
+// The wordbook: 2467 common English words the orchard accepts (3+ letters).
 // One space-separated string, split once at load; lookup is a Set.
+// Rev 3: proper nouns (months, countries, planets, names) and the
+// UI-ambiguous word EMPTY were struck, so no ledger or ribbon can show them.
 const WORDS_TEXT = [
   'able about above abuse ace acid act actor acute adapt add added',
   'adept admit adopt adore adult affair affect afford afraid after again age',
@@ -7,17 +9,17 @@ const WORDS_TEXT = [
   'alike alive all allow alone aloud alpha also alter always amaze amber',
   'amend among amount amuse anchor ancient and anger angle angry animal ankle',
   'announce annual answer ant anxiety apart ape apology appeal appear apple apply',
-  'april apron apt arc arch are area arena argue arise arm armor',
+  'apron apt arc arch are area arena argue arise arm armor',
   'army around arrange arrest arrive arrow art ash aside ask asleep aspect',
   'assess asset assign assist assume assure ate athlete atlas attach attack attempt',
-  'attend attract auction audio audit august aunt author autumn avenue average avoid',
+  'attend attract auction audio audit aunt author autumn avenue average avoid',
   'awake award aware away awe awful awkward axe axis baby back bacon',
   'bad badge badly bag bagel bait bake baker balance ball ban band',
   'bank bar barber bare bark barn base basic basis basket bat bath',
   'battle bay beach bead beam bean bear beard beast beat beauty bed',
   'bee beef been beer before beg begin behave behind being belief bell',
   'belong below belt bench bend benefit bent best bet beta better beyond',
-  'bias bible bid big bike bill bin bind bird birth bit bite',
+  'bias bid big bike bill bin bind bird birth bit bite',
   'bitter black blade blame blank blast blaze bleed blend bless blind block',
   'blood bloom blow blue blur boar board boast boat body boil bold',
   'bolt bomb bond bone bonus book boom boost boot border bore born',
@@ -53,21 +55,21 @@ const WORDS_TEXT = [
   'did die died diet differ dig digital dill dim dime dine ding',
   'dinner dip direct dirt dirty disagree disappear disaster discount discover discuss disease',
   'dish dismiss display distance distinct district ditch dive divide divorce dock doctor',
-  'does dog doge doll domain dome donate done door dose dot double',
+  'does dog doll domain dome donate done door dose dot double',
   'doubt dough dove down dozen draft drag drain drama draw dream dress',
   'drew drift drink drip drive drop drum drunk dry dub duck dude',
   'due duet dug dull dump dune dusk dust duty each eagle ear',
   'earl early earn earth ease east easy eat echo edge edit educate',
   'eel effort egg ego eight either elbow elder elect elegant element elephant',
-  'elf elk elm else email embark emerge emit emotion employ empty end',
-  'endless enemy energy engage engine english enjoy enormous enough ensure enter entire',
-  'entry equal equip era error escape essay essential estate estimate ethics eve',
+  'elf elk elm else email embark emerge emit emotion employ end',
+  'endless enemy energy engage engine enjoy enormous enough ensure enter entire',
+  'entry equal equip era error escape essay essential estate estimate ethics',
   'even evening event ever every evidence evil exact exam examine example exceed',
   'except exchange excite excuse executive exercise exhaust exhibit exist exit expect expense',
   'expert explain explode export expose express extend extra extreme eye face fact',
   'factor fade fail fair faith fall false fame family famous fan fancy',
   'far fare farm fashion fast fat fate father fault favor fear feast',
-  'feat feather feature february federal fee feed feel feet fell fellow felt',
+  'feat feather feature federal fee feed feel feet fell fellow felt',
   'fence fern fever few fiber fiction field fierce fifth fifty fig fight',
   'figure file fill film fin final finance find fine finger finish fir',
   'fire firm first fiscal fish fist fit fitness fix fizz flag flame',
@@ -96,13 +98,13 @@ const WORDS_TEXT = [
   'host hot hotel hour house how hub hue hug huge hull hum',
   'human humor hung hunt hurl hurry hurt husband hush hut ice icon',
   'idea ideal identify idle ill image imagine impact imply import impose improve',
-  'inch income indeed index indian indoor industry infant info inherit initial inject',
+  'inch income indeed index indoor industry infant info inherit initial inject',
   'injury ink inn inner input inquiry insect inside insist inspect inspire install',
   'instant instead instrument insult intact intake integer intend intense interact interest internal',
   'international internet interpret interrupt interval interview into introduce invent invest invite involve',
-  'ion iron island issue item jacket jam january japan jar jaw jazz',
+  'ion iron island issue item jacket jam jar jaw jazz',
   'jean jeans jerk jest jet jewel job join joint joke journal journey',
-  'joy judge jug juice july jump june jungle junior junk just jut',
+  'joy judge jug juice jump jungle junior junk just jut',
   'keen keep keg ken kept key kick kid kids kill kin kind',
   'king kiss kit kitchen kite knee knew knife knit knock knot know',
   'lab label labor lack lad ladder lady lag laid lake lamb lamp',
@@ -115,12 +117,12 @@ const WORDS_TEXT = [
   'loft log logic lone lonely long look loom loop loose lord lose',
   'loss lost lot lots loud love low lower luck luggage lump lunch',
   'lung lure lurk lush luxury lyric machine mad magic maid mail main',
-  'major make male mall malt man manage manner many map march mare',
-  'margin marine mark market marriage married marry mars mart mask mass mast',
-  'master mat match mate math matter may mayor maze meal mean measure',
+  'major make male mall malt man manage manner many map mare',
+  'margin marine mark market marriage married marry mart mask mass mast',
+  'master mat match mate math matter mayor maze meal mean measure',
   'meat media medical meet melody melt member memo memory men mend mental',
   'mention menu meow mere merit mess met metal meter method mew mice',
-  'mick mid middle might mild mile milk mill mind mine minor mint',
+  'mid middle might mild mile milk mill mind mine minor mint',
   'minute mirror miss mission mist mistake mix mob mock mode model modern',
   'modest mold mole molt mom moment money monitor monk monkey month mood',
   'moon moor mop moral more morn morning most moth mother motion motor',
@@ -132,7 +134,7 @@ const WORDS_TEXT = [
   'nod node noise none noon nor norm north nose not note nothing',
   'notice notion noun novel now nuclear nude null numb number nurse nut',
   'oak oar oat oath obey object oblige oboe obtain obvious occasion occupy',
-  'occur ocean odd ode off offer officer often oil old olive olympic',
+  'occur ocean odd ode off offer officer often oil old olive',
   'once one only open opera opinion oppose opt option oral orange orb',
   'orbit orchid order ore organ origin other ought ounce our out outer',
   'output outside oven over owe owl own owner pace pack pact pad',
@@ -214,6 +216,17 @@ const WORDS_TEXT = [
 export const WORDS = new Set(WORDS_TEXT.split(' '));
 export const MIN_WORD = 3;
 
+/**
+ * Words the staging/autopilot never harvests: they read as UI labels
+ * (EMPTY, CLEAR, SUBMIT, PLAY…) on a screenshot or in a ledger. This is a
+ * staging-only list — isWord still accepts every one of them, so real
+ * players can play them; only the capture bot and the staged shots avoid
+ * them. EMPTY is also struck from WORDS above, so it cannot recur anywhere.
+ */
+export const STAGE_BLOCKLIST = new Set(
+  'EMPTY CLEAR SUBMIT PAUSE START RESET SCORE ROUND WORD PLAY QUIT EXIT MENU OVER END NEW TRY HINT UNDO CANCEL DELETE BACK HOME NEXT PREV DONE OK YES NO'.split(' '),
+);
+
 /** True when the word is in the wordbook and long enough to harvest. */
 export function isWord(word) {
   return word.length >= MIN_WORD && WORDS.has(word.toLowerCase());
@@ -255,10 +268,22 @@ function findBest(letters, valueAt, used) {
       need.set(letter, n);
     }
     if (!ok) continue;
+    // Rev 3: score the word with the BEST fruit for each letter (highest
+    // valueAt), not the first matching one — otherwise an overripe fruit
+    // hiding behind an unripe duplicate never lifts the word's score, and
+    // the capture bot cannot see which words actually harvest the ripest
+    // fruit. The picker maps letters to fruits the same way, so search and
+    // pick now agree.
     let score = 0;
     const taken = new Map();
     for (const letter of word) {
-      const at = letters.findIndex((entry, i) => entry.toLowerCase() === letter && (taken.get(i) ?? 0) === 0);
+      let at = -1;
+      let atValue = -1;
+      for (let i = 0; i < letters.length; i += 1) {
+        if (letters[i].toLowerCase() !== letter || (taken.get(i) ?? 0) !== 0) continue;
+        const value = valueAt(i);
+        if (value > atValue) { atValue = value; at = i; }
+      }
       taken.set(at, 1);
       score += valueAt(at);
     }

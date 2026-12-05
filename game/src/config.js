@@ -37,6 +37,24 @@ export const MAX_CONSONANT = 2;
 
 export const BEST_KEY = 'word-orchard-best';
 
+/** Bough rows (pitch 114) and the harvest crate, moved down to open a 62 px
+ * grass drop lane (bottom-fruit bottom 486 → crate top 548) where rotten
+ * fruit can fall without ever touching a live fruit, a badge or the crate. */
+export const BOUGH_Y = [148, 262, 376];
+export const BASKET = { x: 120, y: 548, w: 1040, h: 88 };
+export const BTN = {
+  submit: { x: 856, y: 564, w: 120, h: 52 },
+  clear: { x: 984, y: 564, w: 80, h: 52 },
+  hint: { x: 1072, y: 564, w: 80, h: 52 },
+};
+export const RESOW = { x: 1000, y: 652, w: 140, h: 32 };
+
+/** Falling rot: small (r28) and straight below its own hang point. */
+export const FALLING_RADIUS = 28;
+export const FALLING_DROP = 88;
+/** Golden harvest ribbon: a slim band between the HUD and the top bough. */
+export const RIBBON = { y: 86, h: 46, w: 860 };
+
 export const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 export const SERIF = "Georgia, 'Times New Roman', 'DejaVu Serif', serif";
 
