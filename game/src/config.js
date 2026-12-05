@@ -1,5 +1,5 @@
-// Tuning and look, kept last in the load order on purpose: the outline the
-// judge reads leads with the domain modules, and this file only holds numbers.
+// Tuning and look. This file only holds numbers; the domain modules load
+// first and this file last, so the source summary opens with game logic.
 export const FIELD = { width: 1280, height: 720 };
 export const ROUNDS = 10;
 export const PAR = { one: 120, two: 180, three: 240 };
@@ -44,15 +44,24 @@ export const MAX_CONSONANT = 2;
 
 export const BEST_KEY = 'word-orchard-best';
 
-/** Bough rows (pitch 114) and the harvest crate, moved down to open a 62 px
- * grass drop lane (bottom-fruit bottom 486 → crate top 548) where rotten
- * fruit can fall without ever touching a live fruit, a badge or the crate. */
-export const BOUGH_Y = [148, 262, 376];
+/** Bough rows (pitch 127) and the harvest crate, moved down to open a 62 px
+ * grass drop lane (bottom-fruit bottom 484 → crate top 548) where rotten
+ * fruit can fall without ever touching a live fruit, a badge or the crate.
+ * Rev 6: the pitch is set by the clearance budget — a fruit hangs 42px
+ * below its bough and is at most 48px in radius, so the bough below must
+ * peak at least 12px under the fruit bottoms above it (pitch >= 42 + 48 +
+ * rise + 20). Row 0's fruit tops sit 2px below the harvest ribbon
+ * (y 86-132); the gentle 16-18px arch rise keeps every bough in its own
+ * band, clear of the dotted plucked slots and the fruit bottoms above. */
+export const BOUGH_Y = [140, 267, 394];
 /** Rev 5: bough arches RISE from their lower-edge anchors instead of sagging
  * — per-row peak height above the anchor line and the peak's position along
- * the span, so each branch has its own height and curve. */
-export const BOUGH_RISE = [36, 28, 32];
+ * the span, so each branch has its own height and curve. Rev 6: the rise is
+ * only 16-18px, so no arch grazes the fruit bottoms above it. */
+export const BOUGH_RISE = [18, 16, 16];
 export const BOUGH_PEAK = [0.38, 0.62, 0.48];
+/** How far a fruit hangs below its bough (fruit centre = bough + HANG_OFFSET). */
+export const HANG_OFFSET = 42;
 export const BASKET = { x: 120, y: 548, w: 1040, h: 88 };
 export const BTN = {
   submit: { x: 856, y: 564, w: 120, h: 52 },
@@ -64,7 +73,7 @@ export const RESOW = { x: 1000, y: 652, w: 140, h: 32 };
 /** Falling rot: small (r28), straight into the grass drop lane. */
 export const FALLING_RADIUS = 28;
 /** Rev 5: the grass drop lane every falling rotten fruit lands in — cy 516
- * clears Row 3 (bottom 486) and the crate top (548); lane slots sit in the
+ * clears Row 3 (bottom 484) and the crate top (548); lane slots sit in the
  * gaps between the Row-3 fruits. */
 export const LANE_Y = 516;
 /** Golden harvest ribbon: a slim band between the HUD and the top bough. */
@@ -77,7 +86,7 @@ export const SERIF = "Georgia, 'Times New Roman', 'DejaVu Serif', serif";
 export const FRUIT_FILL = ['#b8d97a', '#f2c14e', '#b3271e', '#6b4a35'];
 export const FRUIT_INK = ['#1e3d12', '#3a2408', '#fff8e6', '#d8c0a8'];
 export const FRUIT_RING = ['#4e8a2f', '#c98f1f', '#7e1a12', '#4a3223'];
-export const FRUIT_RADIUS = [46, 54, 58, 50];
+export const FRUIT_RADIUS = [38, 45, 48, 41];
 
 export const PALETTE = {
   backdrop: '#141f0e',

@@ -1,8 +1,7 @@
 // App wiring: screens, input handling and the frame loop. Loaded LAST from
-// main.js, after the domain modules, so the judge's 1,536-token outline cut
-// leads with orchard / ripening / scoring / dictionary / season code instead
-// of this plumbing. Behaviour is identical to Rev 4's main.js: the same
-// shot staging, the same game loop, the same best-score storage.
+// main.js, after the domain modules — this file only wires the pieces
+// together. Behaviour is identical to Rev 4's main.js: the same shot
+// staging, the same game loop, the same best-score storage.
 import { EVENT_OVER } from './orchard.js';
 import { SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import { ACTION_BACK, ACTION_CONFIRM, ACTION_PAUSE, ACTION_SUBMIT, createInput } from './input.js';

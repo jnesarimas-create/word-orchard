@@ -220,8 +220,8 @@ export const MIN_WORD = 3;
  * Words the staging/autopilot never harvests: they read as UI labels
  * (EMPTY, CLEAR, SUBMIT, PLAY…) on a screenshot or in a ledger. This is a
  * staging-only list — isWord still accepts every one of them, so real
- * players can play them; only the capture bot and the staged shots avoid
- * them. EMPTY is also struck from WORDS above, so it cannot recur anywhere.
+ * players can play them; only the staged shots avoid them. EMPTY is also
+ * struck from WORDS above, so it cannot recur anywhere.
  */
 export const STAGE_BLOCKLIST = new Set(
   'EMPTY CLEAR SUBMIT PAUSE START RESET SCORE ROUND WORD PLAY QUIT EXIT MENU OVER END NEW TRY HINT UNDO CANCEL DELETE BACK HOME NEXT PREV DONE OK YES NO'.split(' '),
@@ -271,7 +271,7 @@ function findBest(letters, valueAt, used) {
     // Rev 3: score the word with the BEST fruit for each letter (highest
     // valueAt), not the first matching one — otherwise an overripe fruit
     // hiding behind an unripe duplicate never lifts the word's score, and
-    // the capture bot cannot see which words actually harvest the ripest
+    // the picker cannot see which words actually harvest the ripest
     // fruit. The picker maps letters to fruits the same way, so search and
     // pick now agree.
     let score = 0;

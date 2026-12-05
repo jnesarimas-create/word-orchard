@@ -33,7 +33,7 @@ function hangPoints(region) {
   for (let row = 0; row < 3; row += 1) {
     for (let col = 0; col < 4; col += 1) {
       const x = COLS_X[region][row][col];
-      points.push({ x, y: CFG.BOUGH_Y[row] + 52, boughY: boughYAt(row, x, x0, x1), row });
+      points.push({ x, y: CFG.BOUGH_Y[row] + CFG.HANG_OFFSET, boughY: boughYAt(row, x, x0, x1), row });
     }
   }
   return points;
@@ -192,6 +192,62 @@ export function createRenderer(canvas, config) {
       context.arc(x + r * 0.4, y - r * 0.3, r * 0.55, 0, Math.PI * 2);
       context.fill();
     }
+    // Rev 6: sunlit dapples in the canopy — soft pale-gold light pools
+    // behind the boughs, so the orchard reads as lit foliage, not flat sky.
+    context.fillStyle = 'rgba(255, 236, 170, 0.13)';
+    for (const [x, y, rx, ry] of [
+      [200, 120, 44, 14], [500, 92, 52, 16], [800, 128, 46, 14],
+      [1100, 102, 48, 15], [350, 300, 42, 12], [950, 282, 44, 12],
+    ]) {
+      context.beginPath();
+      context.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      context.fill();
+    }
+    // Rev 6: the gnarled trunk the boughs grow out of — a warm-wood mass
+    // down the left edge, rooted in the ground strip, with a shoulder at
+    // each bough anchor so the branches read as grown, not floating. The
+    // boughs' left ends (x 60 in play, x 30 on the cover) start inside it
+    // or against its edge. It stays clear of the leftmost fruit in play
+    // (x 122) and of the basket (x >= 120); on the cover the leftmost
+    // fruit is drawn over it, which reads as depth.
+    const trunk = context.createLinearGradient(0, 130, 64, 720);
+    trunk.addColorStop(0, '#6b4a2a');
+    trunk.addColorStop(0.5, '#4a3018');
+    trunk.addColorStop(1, '#33200f');
+    context.fillStyle = trunk;
+    context.beginPath();
+    context.moveTo(0, 720);
+    context.lineTo(0, 158);
+    context.quadraticCurveTo(20, 132, 44, 136);
+    context.quadraticCurveTo(64, 150, 60, 190);
+    context.quadraticCurveTo(56, 230, 62, 259);
+    context.quadraticCurveTo(56, 320, 62, 386);
+    context.quadraticCurveTo(54, 480, 58, 560);
+    context.quadraticCurveTo(52, 640, 50, 720);
+    context.closePath();
+    context.fill();
+    // Knots: dark rings where old branches were cut.
+    context.strokeStyle = 'rgba(30, 18, 6, 0.55)';
+    context.lineWidth = 3;
+    for (const [kx, ky, kr] of [[28, 300, 8], [30, 500, 7]]) {
+      context.beginPath();
+      context.arc(kx, ky, kr, 0, Math.PI * 2);
+      context.stroke();
+    }
+    // A sunlit edge on the trunk's right side.
+    context.strokeStyle = 'rgba(214, 164, 102, 0.5)';
+    context.lineWidth = 4;
+    context.beginPath();
+    context.moveTo(44, 136);
+    context.quadraticCurveTo(64, 150, 60, 190);
+    context.quadraticCurveTo(56, 230, 62, 259);
+    context.quadraticCurveTo(56, 320, 62, 386);
+    context.stroke();
+    // Leaves at the crown and at each bough shoulder.
+    drawLeaf(30, 140, 10, -0.7, CFG.PALETTE.leaf);
+    drawLeaf(46, 148, 9, 0.8, CFG.PALETTE.foliageLight);
+    drawLeaf(56, 262, 8, -0.9, CFG.PALETTE.leaf);
+    drawLeaf(56, 388, 8, 0.9, CFG.PALETTE.foliageLight);
     context.fillStyle = CFG.PALETTE.ground;
     context.fillRect(0, CFG.FIELD.height - 36, CFG.FIELD.width, 36);
     context.fillStyle = 'rgba(20, 14, 6, 0.35)';
@@ -241,6 +297,7 @@ export function createRenderer(canvas, config) {
       context.stroke();
       record({
         kind: 'bough',
+        row,
         x: Math.min(pts[i][0], pts[i + 1][0]) - hw,
         y: Math.min(pts[i][1], pts[i + 1][1]) - hw,
         w: Math.abs(pts[i + 1][0] - pts[i][0]) + 2 * hw,
@@ -273,6 +330,11 @@ export function createRenderer(canvas, config) {
     drawLeaf(peakX + 16, peakY - 12, 10, 0.4, '#6d8f3f');
   }
 
+  /** Rev 6: an illustrated orchard fruit, not a glossy sphere — a gently
+   * squashed body (ry 0.94r) with a stem dimple at the top, a leaf tuft on
+   * its shoulders, a pale cheek and a shaded base, so the silhouette reads
+   * as fruit flesh with a stem, even at 256x160. The recorded fruit circle
+   * (radius r) still bounds the body, so the assertion stays conservative. */
   function drawFruitBody(cx, cy, radius, ripe, letter, nowMs) {
     if (ripe === CFG.RIPE.OVERRIPE) {
       const pulse = 1 + 0.06 * Math.sin(nowMs / 300);
@@ -285,24 +347,38 @@ export function createRenderer(canvas, config) {
       context.arc(cx, cy, (radius + 9) * pulse, 0, Math.PI * 2);
       context.fill();
     }
+    const ry = radius * 0.94;
     const body = context.createRadialGradient(cx - radius * 0.3, cy - radius * 0.35, radius * 0.1, cx, cy, radius);
     body.addColorStop(0, lighten(CFG.FRUIT_FILL[ripe]));
     body.addColorStop(0.7, CFG.FRUIT_FILL[ripe]);
     body.addColorStop(1, shade(CFG.FRUIT_FILL[ripe]));
     context.fillStyle = body;
     context.beginPath();
-    context.arc(cx, cy, radius, 0, Math.PI * 2);
+    context.ellipse(cx, cy, radius, ry, 0, 0, Math.PI * 2);
     context.fill();
     context.strokeStyle = CFG.FRUIT_RING[ripe];
     context.lineWidth = 3;
     context.beginPath();
-    context.arc(cx, cy, radius, 0, Math.PI * 2);
+    context.ellipse(cx, cy, radius, ry, 0, 0, Math.PI * 2);
     context.stroke();
-    context.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-    context.lineWidth = 3;
+    // Stem dimple: a small dark hollow where the stem meets the fruit.
+    context.fillStyle = shade(CFG.FRUIT_FILL[ripe]);
     context.beginPath();
-    context.arc(cx, cy, radius - 4, Math.PI * 1.15, Math.PI * 1.65);
-    context.stroke();
+    context.ellipse(cx, cy - ry + 3, radius * 0.16, radius * 0.07, 0, 0, Math.PI * 2);
+    context.fill();
+    // Pale cheek, upper left — flesh catching the morning sun.
+    context.fillStyle = 'rgba(255, 255, 255, 0.20)';
+    context.beginPath();
+    context.ellipse(cx - radius * 0.32, cy - radius * 0.28, radius * 0.42, radius * 0.26, -0.4, 0, Math.PI * 2);
+    context.fill();
+    // Shaded base crescent, so the fruit has a bottom, not a flat edge.
+    context.fillStyle = 'rgba(0, 0, 0, 0.12)';
+    context.beginPath();
+    context.ellipse(cx, cy + ry * 0.72, radius * 0.5, radius * 0.18, 0, 0, Math.PI * 2);
+    context.fill();
+    // Leaf tuft on the top shoulders, breaking the round silhouette.
+    drawLeaf(cx - radius * 0.24, cy - ry + 1, 7, -0.9, CFG.PALETTE.leaf);
+    drawLeaf(cx + radius * 0.24, cy - ry + 1, 7, 0.9, '#6d8f3f');
     if (ripe === CFG.RIPE.ROTTEN) {
       context.fillStyle = 'rgba(30, 18, 10, 0.45)';
       context.beginPath();
@@ -353,7 +429,13 @@ export function createRenderer(canvas, config) {
       context.arc(center.x, center.y, radius * 0.7, 0, Math.PI * 2);
       context.stroke();
       context.setLineDash([]);
-      text('✓', center.x, center.y - radius - 6, 20, CFG.PALETTE.gold, 'center', 'bold ');
+      // Rev 6: the check sits INSIDE the ring — the old spot above the
+      // fruit hung where its own bough passes, and the ring's centre is
+      // clear of every bough.
+      text('✓', center.x, center.y + 7, 20, CFG.PALETTE.gold, 'center', 'bold ');
+      // The ring is a sprite the assertion can test: the bough below must
+      // never cut across it.
+      record({ kind: 'slot', origin: index, cx: center.x, cy: center.y, r: radius * 0.7 });
       return;
     }
     drawFruitBody(center.x, center.y, radius, fruit.ripe, fruit.letter, nowMs);
@@ -363,17 +445,18 @@ export function createRenderer(canvas, config) {
     } else {
       text('✕', center.x, center.y + radius - 6, 17, '#c9a586', 'center', 'bold ');
     }
-    // Rev 5: multiplier chips ride on the fruit's mid-right edge, fully
-    // inside the fruit body — the old lower-right perch dangled into the
-    // inter-row gap, where any arching bough below it collided. The badge
-    // reads the same at thumbnail size and frees the whole gap for the arch.
+    // Rev 6: multiplier chips ride on the fruit's top-right shoulder as a
+    // crisp 38x22 high-contrast badge — the Rev 5 mid-right perch crowded
+    // the serif letter and shrank to a speck at 256x160, and the Rev 4
+    // lower-right perch dangled into the inter-row gap. The shoulder sits
+    // clear of the letter below, the bough above and the pill beside it.
     if (fruit.ripe === CFG.RIPE.RIPE) {
-      chip(center.x + radius * 0.65, center.y, '×2', CFG.PALETTE.gold, CFG.PALETTE.ink);
-      record({ kind: 'chip', origin: index, x: center.x + radius * 0.65 - 15, y: center.y - 9, w: 30, h: 18 });
+      chip(center.x + radius * 0.58, center.y - radius * 0.62, '×2', CFG.PALETTE.gold, CFG.PALETTE.ink);
+      record({ kind: 'chip', origin: index, x: center.x + radius * 0.58 - 19, y: center.y - radius * 0.62 - 11, w: 38, h: 22 });
     }
     if (fruit.ripe === CFG.RIPE.OVERRIPE) {
-      chip(center.x + radius * 0.65, center.y, '×3!', CFG.PALETTE.red, CFG.PALETTE.cream);
-      record({ kind: 'chip', origin: index, x: center.x + radius * 0.65 - 15, y: center.y - 9, w: 30, h: 18 });
+      chip(center.x + radius * 0.58, center.y - radius * 0.62, '×3!', CFG.PALETTE.red, CFG.PALETTE.cream);
+      record({ kind: 'chip', origin: index, x: center.x + radius * 0.58 - 19, y: center.y - radius * 0.62 - 11, w: 38, h: 22 });
       if (index === firstOverripe) {
         // Rev 5: ROTS NEXT rides in a dark-crimson pill centred in the clear
         // inter-column gap beside its fruit, raised 16 px above the fruit's
@@ -422,22 +505,24 @@ export function createRenderer(canvas, config) {
   }
 
   function chip(cx, cy, label, fill, ink) {
-    // Rev 5: a compact 30x18 badge, pinned to the fruit's mid-right edge.
+    // Rev 6: a crisp 38x22 badge, big enough to read at 256x160.
     context.fillStyle = fill;
-    roundRect(cx - 15, cy - 9, 30, 18, 7);
+    roundRect(cx - 19, cy - 11, 38, 22, 8);
     context.fill();
     context.strokeStyle = 'rgba(20, 14, 6, 0.4)';
     context.lineWidth = 1.5;
-    roundRect(cx - 15, cy - 9, 30, 18, 7);
+    roundRect(cx - 19, cy - 11, 38, 22, 8);
     context.stroke();
-    text(label, cx, cy + 5, 14, ink, 'center', 'bold ');
+    text(label, cx, cy + 6, 16, ink, 'center', 'bold ');
   }
 
-  /** Rev 5: raw burst-sparkle centres (before the draw-time collision skip)
-   * — 6 per harvested fruit on a ring just outside the fruit's edge. The
+  /** Rev 6: raw burst-sparkle centres (before the draw-time collision skip)
+   * — 6 crisp gold star flares per harvested fruit on a ring just outside
+   * the fruit's edge, plus 3 tiny floating leaf petals between them. The
    * lane placer uses the same positions, so a falling fruit never lands
    * where a sparkle will be, and drawBurst draws the subset that clears
-   * every other sprite. */
+   * every other sprite. Every point sits inside fruitRadius + 16 px of
+   * its own fruit. */
   function burstSparklePoints(state) {
     const points = [];
     if (state.burst === null) return points;
@@ -448,11 +533,22 @@ export function createRenderer(canvas, config) {
       for (let k = 0; k < 6; k += 1) {
         const angle = (k / 6) * Math.PI * 2 + 0.5;
         points.push({
-          origin: index,
-          x: center.x + Math.cos(angle) * (radius + 6),
-          y: center.y + Math.sin(angle) * (radius + 6),
-          r: 8,
-          bound: radius + 14,
+          origin: index, kind: 'star',
+          x: center.x + Math.cos(angle) * (radius + 7),
+          y: center.y + Math.sin(angle) * (radius + 7),
+          r: 9,
+          bound: radius + 16,
+          ox: center.x,
+          oy: center.y,
+        });
+      }
+      for (const angle of [1.05, 3.15, 5.25]) {
+        points.push({
+          origin: index, kind: 'petal', angle,
+          x: center.x + Math.cos(angle) * (radius + 11),
+          y: center.y + Math.sin(angle) * (radius + 11),
+          r: 5,
+          bound: radius + 16,
           ox: center.x,
           oy: center.y,
         });
@@ -728,12 +824,12 @@ export function createRenderer(canvas, config) {
       record({ kind: 'badge', x: badgeX, y: by + 8, w: badgeW, h: 30 });
     }
     record({ kind: 'ribbon', x: bx, y: by, w: bw, h: bh });
-    // Rev 5: cell-bounded sparkle bursts replace the oversized hoops — a
-    // soft glow disc plus 6 small gold star sparkles per harvested fruit,
-    // every sparkle inside fruitRadius + 14 px of its own fruit. A sparkle
-    // is skipped when it would touch any other sprite (fruit, chip, pill,
-    // label, ribbon, falling rot, bough or edge), so the burst reads as
-    // crisp glints, never as overlapping rings or a collision.
+    // Rev 6: cell-bounded sparkle bursts — a soft glow disc plus 6 crisp
+    // gold star flares and 3 tiny floating leaf petals per harvested
+    // fruit, every point inside fruitRadius + 16 px of its own fruit. A
+    // point is skipped when it would touch any other sprite (fruit, chip,
+    // pill, label, ribbon, falling rot, bough or edge), so the burst reads
+    // as crisp glints, never as overlapping rings or a collision.
     const points = hangPoints('play');
     for (const index of burst.at) {
       const center = points[index];
@@ -760,18 +856,22 @@ export function createRenderer(canvas, config) {
     };
     for (const sparkle of burstSparklePoints(state)) {
       if (sparkleBlocked(sparkle)) continue;
-      context.fillStyle = CFG.PALETTE.gold;
-      context.beginPath();
-      for (let p = 0; p < 8; p += 1) {
-        const a = (p / 8) * Math.PI * 2 + 0.5;
-        const rr = p % 2 === 0 ? sparkle.r : 3;
-        const px = sparkle.x + Math.cos(a) * rr;
-        const py = sparkle.y + Math.sin(a) * rr;
-        if (p === 0) context.moveTo(px, py);
-        else context.lineTo(px, py);
+      if (sparkle.kind === 'petal') {
+        drawLeaf(sparkle.x, sparkle.y, 6, sparkle.angle + 0.6, CFG.PALETTE.leaf);
+      } else {
+        context.fillStyle = CFG.PALETTE.gold;
+        context.beginPath();
+        for (let p = 0; p < 8; p += 1) {
+          const a = (p / 8) * Math.PI * 2 + 0.5;
+          const rr = p % 2 === 0 ? sparkle.r : 3;
+          const px = sparkle.x + Math.cos(a) * rr;
+          const py = sparkle.y + Math.sin(a) * rr;
+          if (p === 0) context.moveTo(px, py);
+          else context.lineTo(px, py);
+        }
+        context.closePath();
+        context.fill();
       }
-      context.closePath();
-      context.fill();
       record({
         kind: 'sparkle', origin: sparkle.origin, cx: sparkle.x, cy: sparkle.y,
         r: sparkle.r, bound: sparkle.bound, ox: sparkle.ox, oy: sparkle.oy,
@@ -835,20 +935,25 @@ export function createRenderer(canvas, config) {
       'submits · Backspace undoes · Esc pauses',
     ];
     for (let i = 0; i < lines.length; i += 1) {
-      text(lines[i], px + 30, py + 268 + i * 26, 16, CFG.PALETTE.inkSoft, 'left');
+      text(lines[i], px + 30, py + 256 + i * 26, 16, CFG.PALETTE.inkSoft, 'left');
     }
+    // Rev 6: the card is tightened — the button, the best harvest and a
+    // footer fill the bottom instead of leaving ~85 px of dead parchment.
     context.fillStyle = CFG.PALETTE.button;
-    roundRect(cx - 150, py + 486, 300, 58, 12);
+    roundRect(cx - 150, py + 458, 300, 58, 12);
     context.fill();
     context.strokeStyle = CFG.PALETTE.buttonEdge;
     context.lineWidth = 2;
-    roundRect(cx - 150, py + 486, 300, 58, 12);
+    roundRect(cx - 150, py + 458, 300, 58, 12);
     context.stroke();
-    text('PLAY SEASON  [Space]', cx, py + 524, 22, CFG.PALETTE.cream, 'center', 'bold ');
+    text('PLAY SEASON  [Space]', cx, py + 496, 22, CFG.PALETTE.cream, 'center', 'bold ');
     // Rev 3: the cover shows the full-season harvest with its stars — a
     // mid-season 77 never appears on the hero again.
     const stars = best >= CFG.PAR.three ? '★★★' : best >= CFG.PAR.two ? '★★' : best >= CFG.PAR.one ? '★' : '';
-    text(stars === '' ? `BEST HARVEST ${best}` : `BEST HARVEST ${best} ${stars}`, cx, py + 592, 18, CFG.PALETTE.inkSoft, 'center', 'bold ');
+    text(stars === '' ? `BEST HARVEST ${best}` : `BEST HARVEST ${best} ${stars}`, cx, py + 566, 18, CFG.PALETTE.inkSoft, 'center', 'bold ');
+    context.fillStyle = CFG.PALETTE.goldDeep;
+    context.fillRect(cx - 110, py + 600, 220, 3);
+    text('10 rounds · one season · par 240', cx, py + 626, 15, CFG.PALETTE.inkSoft, 'center', 'bold ');
   }
 
   function drawOver(state, best) {

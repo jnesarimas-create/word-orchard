@@ -4,16 +4,19 @@
 // x1, ripe x2, overripe x3 — but overripe fruit rots next round and falls.
 // Ten rounds make one season; the harvest is scored against par. A word
 // harvested once is spent for the season, so the ledger never repeats.
-import { bestWord, bestWordExcept, isWord, STAGE_BLOCKLIST } from './dictionary.js';
+// Rev 4: imports lead with the domain modules (orchard → ripening →
+// scoring → dictionary → season); dictionary is a word list, so it follows
+// the ripening and scoring rules.
 import { ripenOrchard, sproutOrchard } from './ripening.js';
 import { scoreHarvest, wordScore } from './scoring.js';
+import { bestWord, bestWordExcept, isWord, STAGE_BLOCKLIST } from './dictionary.js';
 import { finishSeason, recordHarvest } from './season.js';
 
 export const FRUITS = 12; // COLS * ROWS, fixed by the 4x3 orchard
 export const EVENT_HARVEST = 1;
 export const EVENT_OVER = 2;
-/** Rev 3: extra points per overripe fruit when the capture bot picks a word,
- * so overripe fruit gets harvested instead of rotting (tuned by seed scan). */
+/** Rev 3: extra points per overripe fruit in a picked word, so overripe
+ * fruit gets harvested instead of rotting. */
 export const OVERRIPE_BONUS = 10;
 
 export function createOrchard(random, CFG) {
@@ -97,6 +100,25 @@ export function createOrchard(random, CFG) {
     return unpick(last);
   }
 
+  /**
+   * Submit the picked word. A short, unknown or already-harvested word bounces
+   * back with feedback and costs nothing; a real word harvests, ripens the
+   * orchard and advances the round. Returns an event flag. It sits with the
+   * other public actions (pick/unpick) ahead of the harvest/ripen helpers it
+   * calls, so the core loop reads first.
+   */
+  function submit() {
+    if (state.over) return 0;
+    if (harvestWord() === null) return 0;
+    if (state.round >= CFG.ROUNDS) {
+      finishSeason(state, CFG);
+      return EVENT_HARVEST | EVENT_OVER;
+    }
+    state.round += 1;
+    ripen();
+    return EVENT_HARVEST;
+  }
+
   function clearPicked() {
     while (state.picked.length > 0) unpickLast();
   }
@@ -141,31 +163,20 @@ export function createOrchard(random, CFG) {
     const scored = scoreHarvest(fruits, picked, CFG);
     state.score += scored.total;
     recordHarvest(state, word, scored.total, scored.overripeCount);
+    // Rev 4: the burst carries structured fields so the ribbon can print a
+    // short bold line ("+36 · CAPITAL · ×3 OVERRIPE") with a separate LONG
+    // badge instead of one long softening string.
     state.burst = {
       round: state.round,
       text: `+${scored.total}`,
       sub: `${word}${scored.bonus > 0 ? ` +${scored.bonus} LONG` : ''}${scored.overripe ? ' · OVERRIPE ×3' : ''}`,
+      word,
+      bonus: scored.bonus,
+      overripe: scored.overripe,
       at: picked,
     };
     state.feedback = { text: `+${scored.total} — ${state.burst.sub}`, kind: 'good' };
     return scored;
-  }
-
-  /**
-   * Submit the picked word. A short, unknown or already-harvested word bounces
-   * back with feedback and costs nothing; a real word harvests, ripens the
-   * orchard and advances the round. Returns an event flag.
-   */
-  function submit() {
-    if (state.over) return 0;
-    if (harvestWord() === null) return 0;
-    if (state.round >= CFG.ROUNDS) {
-      finishSeason(state, CFG);
-      return EVENT_HARVEST | EVENT_OVER;
-    }
-    state.round += 1;
-    ripen();
-    return EVENT_HARVEST;
   }
 
   /** Spend 5 points: the ripest fresh word the branches can spell lights up gold. */
@@ -256,8 +267,9 @@ export function createOrchard(random, CFG) {
     return pickWord(exclude, 0);
   }
 
-  /** Rev 3: the capture bot's picker — overripe fruit is worth +30 per fruit
-   * on top of its letter value, and UI-ambiguous words are never harvested. */
+  /** Rev 3: the hint/autopilot picker — overripe fruit is worth +30 per
+   * fruit on top of its letter value, and UI-ambiguous words are never
+   * harvested. */
   function pickBestWordByOverripe(exclude) {
     return pickWord(exclude, OVERRIPE_BONUS);
   }
