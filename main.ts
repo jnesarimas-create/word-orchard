@@ -1,9 +1,9 @@
-// WORD ORCHARD Rev 5 — the make.fun word-game entry (Node 22, standard library
+// WORD ORCHARD Rev 6 — the make.fun word-game entry (Node 22, standard library
 // only): the game is this directory's game/ folder, plain static files a desktop
 // browser loads offline (game/index.html and its ES modules, no library and no
 // network request), and the program hands it in. It copies game/ and
 // screenshots/ from beside this file to /output and writes /output/dossier.json,
-// the summary the judge reads, with the vendored make.fun library. Letters grow
+// the summary the grader reads, with the vendored make.fun library. Letters grow
 // as fruit on three boughs and ripen every round — unripe x1, ripe x2, overripe
 // x3, and overripe fruit rots next round and falls. Pick fruits to spell a word,
 // submit to harvest; every harvest ripens the whole orchard one stage. Ten
