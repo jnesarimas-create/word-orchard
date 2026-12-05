@@ -21,11 +21,6 @@ const COLS_X = {
   title: [[80, 270, 460, 650], [170, 360, 550, 740], [80, 270, 460, 650]],
 };
 
-const FOLIAGE = [
-  [60, 90, 70], [130, 40, 46], [1240, 120, 64], [1180, 50, 40],
-  [40, 420, 56], [1250, 430, 50], [640, 30, 52], [960, 700, 60], [300, 705, 48],
-];
-
 function hangPoints(region) {
   const x0 = region === 'title' ? 30 : 60;
   const x1 = region === 'title' ? 790 : 1220;
@@ -42,33 +37,37 @@ function hangPoints(region) {
   return points;
 }
 
-/** Rev 5: the arched bough's height at x — the branch RISES from its
- * lower-edge anchors to a peak at BOUGH_PEAK[row] of the span, BOUGH_RISE
- * px above the anchor line, then falls back to the far anchor, so the
- * branches read as trees, not sagging wires (module level: hangPoints
- * needs it before any renderer exists, and the drawn curve must use the
- * identical function). The two half-cosines meet with zero slope at the
- * peak and at both ends, so the curve is smooth throughout. */
+/** Rev 10: the arched bough's height at x — a LOCALISED arch, not a
+ * broad shallow cosine. The branch rises on a Gaussian bump centred on
+ * BOUGH_PEAK[row] (sigma 0.13 of the span, so each branch has one
+ * distinct hump at its own position), leaves its trunk collar on a steep
+ * knee (up to 45% of the rise within the first tenth of the span, where
+ * no fruit hangs above it), and its tip lifts by BOUGH_TIP[row], so the
+ * three branches end at visibly different heights. Rev 9's two
+ * half-cosines spread the rise over the whole ~1,150 px span (<2.2%
+ * rise-to-span), which is why all three frames still read as a left
+ * vertical post + three horizontal rails at 256x160; the bump + knee +
+ * tip give each branch a visible angle change. The same y(x) serves the
+ * drawn curve and every stem top, so no stem floats and no fruit hangs
+ * off its branch. */
 function boughYAt(row, x, x0, x1, region) {
   const u = Math.min(1, Math.max(0, (x - x0) / (x1 - x0)));
   const p = CFG.BOUGH_PEAK[row];
-  let arch = u < p
-    ? 0.5 - 0.5 * Math.cos((Math.PI * u) / p)
-    : 0.5 + 0.5 * Math.cos((Math.PI * (u - p)) / (1 - p));
+  const bump = Math.exp(-(((u - p) / 0.13) ** 2));
   // A branch, not a rail: the bough leaves its trunk collar on a steep
-  // knee (up to 45% of the rise within the first tenth of the span, where
-  // no fruit hangs above it) and its tip lifts slightly, so the branch
-  // angles out of the trunk and reaches up at the far end instead of
-  // running flat. The knee fades before the first fruit column, so every
-  // clearance the arch was measured against still holds.
-  arch += 0.45 * Math.max(0, 1 - u / 0.10);
-  const lift = Math.max(0, (u - 0.85) / 0.15);
-  arch += 0.5 * lift * lift * (3 - 2 * lift);
+  // knee (up to 45% of the rise within the first fifth of the span, where
+  // no fruit hangs above it) and its tip lifts by BOUGH_TIP[row], so the
+  // branch angles out of the trunk and reaches up at the far end instead
+  // of running flat. The knee fades before the first fruit column, so
+  // every clearance the arch was measured against still holds.
+  const knee = 0.45 * Math.max(0, 1 - u / 0.20);
+  const s = Math.max(0, Math.min(1, (u - 0.82) / 0.18));
+  const tip = s * s * (3 - 2 * s);
   // The play bough is flatter and lower on row 0 (for the ribbon); the
   // cover keeps the taller arch and the higher branch.
   const rise = region === 'title' ? CFG.BOUGH_RISE[row] : CFG.BOUGH_RISE_PLAY[row];
   const off = region === 'title' ? 0 : CFG.BOUGH_Y_OFF[row];
-  return CFG.BOUGH_Y[row] - 8 + off - rise * arch;
+  return CFG.BOUGH_Y[row] - 8 + off - rise * (bump + knee) - CFG.BOUGH_TIP[row] * tip;
 }
 
 function inRect(x, y, rect) {
@@ -180,6 +179,44 @@ export function createRenderer(canvas, config) {
     context.restore();
   }
 
+  /** Rev 10: layered scalloped canopy — solid illustrated foliage
+   * masses anchored to the top corners, replacing the floating
+   * translucent olive discs Rev 9 left behind (they read as detached
+   * blobs at 256x160 and sat in the open sky). Three tones per corner,
+   * heavy overlap so each mass is solid with a scalloped lower edge,
+   * plus leaf tufts on the edge. Drawn in the background, so boughs,
+   * fruits and the panel paint over it; the lowest scallops stop above
+   * the harvest ribbon on the right and above the top bough on the
+   * left. */
+  function drawCanopy() {
+    const masses = [
+      // [cx, cy, r, tone] — top-left mass, anchored to the top and left edges.
+      [[0, 0, 110, 0], [110, -20, 95, 0], [210, 10, 80, 0], [300, 45, 62, 0], [360, 80, 45, 0],
+        [30, 20, 85, 1], [140, 0, 75, 1], [235, 25, 62, 1], [315, 55, 45, 1],
+        [60, 55, 48, 2], [160, 35, 42, 2], [250, 55, 38, 2], [330, 85, 30, 2]],
+      // Top-right mass, mirrored; kept shallow so its scallops stop just
+      // above the harvest ribbon.
+      [[1280, 0, 100, 0], [1180, -15, 88, 0], [1090, 5, 72, 0], [1010, 30, 55, 0],
+        [1255, 15, 78, 1], [1155, -5, 68, 1], [1065, 20, 55, 1],
+        [1225, 45, 42, 2], [1135, 30, 38, 2], [1050, 45, 34, 2]],
+    ];
+    const tones = ['#2c4419', '#3d5c26', '#55702f'];
+    for (const mass of masses) {
+      for (const [x, y, r, tone] of mass) {
+        context.fillStyle = tones[tone];
+        context.beginPath();
+        context.arc(x, y, r, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+    // Leaf tufts on the scalloped lower edges, so each mass ends in
+    // foliage, not a smooth arc.
+    drawLeaf(120, 78, 12, -0.5, CFG.PALETTE.leaf);
+    drawLeaf(270, 92, 11, 0.6, '#6d8f3f');
+    drawLeaf(1160, 62, 11, 0.5, CFG.PALETTE.leaf);
+    drawLeaf(1000, 78, 10, -0.6, '#6d8f3f');
+  }
+
   function drawBackground(screen) {
     const gradient = context.createLinearGradient(0, 0, 0, CFG.FIELD.height);
     gradient.addColorStop(0, CFG.PALETTE.skyTop);
@@ -198,16 +235,9 @@ export function createRenderer(canvas, config) {
     context.beginPath();
     context.ellipse(640, 270, 720, 190, 0, 0, Math.PI * 2);
     context.fill();
-    for (const [x, y, r] of FOLIAGE) {
-      context.fillStyle = 'rgba(61, 92, 38, 0.5)';
-      context.beginPath();
-      context.arc(x, y, r, 0, Math.PI * 2);
-      context.fill();
-      context.fillStyle = 'rgba(109, 143, 63, 0.35)';
-      context.beginPath();
-      context.arc(x + r * 0.4, y - r * 0.3, r * 0.55, 0, Math.PI * 2);
-      context.fill();
-    }
+    // Rev 10: the layered scalloped canopy frames the top corners —
+    // solid illustrated foliage, never floating translucent discs.
+    drawCanopy();
     // Sunlit dapples in the canopy — soft pale-gold light pools
     // behind the boughs, so the orchard reads as lit foliage, not flat sky.
     context.fillStyle = 'rgba(255, 236, 170, 0.13)';
@@ -245,14 +275,16 @@ export function createRenderer(canvas, config) {
    * bough anchor (y 140/272/404) into a branch collar the bough grows out
    * of, so no branch meets the trunk at a bare right angle, and the
    * boughs' left ends (x 60 in play, x 30 on the cover) start inside the
-   * collars. The crown leans to about x 108 — still clear of the leftmost
-   * fruit in play (x 122); on the cover the leftmost fruit is drawn over
-   * it, which reads as depth. It is never drawn on the end screen: the
+   * collars. The crown leans to about x 145 — Rev 10 leans it further
+   * right and gives the right edge a stronger S, so the upper stretch
+   * stops reading as a vertical post; it stays clear of the leftmost
+   * fruit in play (x 122), and on the cover the leftmost fruit is drawn
+   * over it, which reads as depth. It is never drawn on the end screen: the
    * season ledger stands alone on the sky, and a trunk there would break
    * its symmetry. The trunk is recorded so the assertion can prove the end
    * screen has zero trunk geometry. */
   function drawTrunk() {
-    const trunk = context.createLinearGradient(0, 130, 112, 720);
+    const trunk = context.createLinearGradient(0, 130, 145, 720);
     trunk.addColorStop(0, '#7a5530');
     trunk.addColorStop(0.5, '#4a3018');
     trunk.addColorStop(1, '#33200f');
@@ -260,28 +292,29 @@ export function createRenderer(canvas, config) {
     context.beginPath();
     context.moveTo(0, 720);
     // Left edge, root to crown: bows right as it climbs, so the trunk
-    // leans instead of standing plumb. Rev 9 leans the crown further right
-    // (x 120), so the upper stretch stops reading as a vertical post.
-    context.quadraticCurveTo(14, 460, 46, 260);
-    context.quadraticCurveTo(60, 190, 72, 148);
+    // leans instead of standing plumb. Rev 10 leans the crown further
+    // right (x 145), so the upper stretch stops reading as a vertical post.
+    context.quadraticCurveTo(18, 460, 52, 260);
+    context.quadraticCurveTo(66, 190, 84, 150);
     // Crown: rounds over to the right edge.
-    context.quadraticCurveTo(94, 128, 120, 142);
+    context.quadraticCurveTo(104, 132, 145, 140);
     // Right edge, crown to root: collars at the bough anchors, narrow
-    // waists between them, widening toward the root.
-    context.quadraticCurveTo(124, 176, 112, 210);
-    context.quadraticCurveTo(106, 244, 108, 272);
-    context.quadraticCurveTo(104, 306, 88, 338);
-    context.quadraticCurveTo(82, 372, 92, 404);
-    context.quadraticCurveTo(98, 440, 84, 480);
-    context.quadraticCurveTo(76, 540, 80, 600);
-    context.quadraticCurveTo(78, 660, 84, 720);
+    // waists between them, widening toward the root — a stronger S than
+    // Rev 9, so the edge wanders instead of running straight.
+    context.quadraticCurveTo(152, 176, 140, 210);
+    context.quadraticCurveTo(134, 244, 138, 272);
+    context.quadraticCurveTo(130, 306, 116, 338);
+    context.quadraticCurveTo(110, 372, 122, 404);
+    context.quadraticCurveTo(126, 440, 112, 480);
+    context.quadraticCurveTo(104, 540, 110, 600);
+    context.quadraticCurveTo(108, 660, 114, 720);
     context.closePath();
     context.fill();
     // Bark: short vertical wavy strokes, never rings — a ring reads as a
     // bolt hole at 256x160.
     context.strokeStyle = 'rgba(30, 18, 6, 0.4)';
     context.lineWidth = 2.5;
-    for (const [bx, by, len] of [[24, 220, 46], [52, 330, 52], [44, 470, 48], [56, 580, 54], [30, 640, 40]]) {
+    for (const [bx, by, len] of [[72, 220, 46], [62, 330, 52], [68, 470, 48], [66, 580, 54], [60, 640, 40]]) {
       context.beginPath();
       context.moveTo(bx, by);
       context.quadraticCurveTo(bx + 5, by + len / 2, bx - 2, by + len);
@@ -291,26 +324,27 @@ export function createRenderer(canvas, config) {
     context.strokeStyle = 'rgba(214, 164, 102, 0.5)';
     context.lineWidth = 4;
     context.beginPath();
-    context.moveTo(120, 142);
-    context.quadraticCurveTo(124, 176, 112, 210);
-    context.quadraticCurveTo(106, 244, 108, 272);
-    context.quadraticCurveTo(104, 306, 88, 338);
-    context.quadraticCurveTo(82, 372, 92, 404);
+    context.moveTo(145, 140);
+    context.quadraticCurveTo(152, 176, 140, 210);
+    context.quadraticCurveTo(134, 244, 138, 272);
+    context.quadraticCurveTo(130, 306, 116, 338);
+    context.quadraticCurveTo(110, 372, 122, 404);
     context.stroke();
     // Leaves at the crown and at each bough collar.
-    drawLeaf(82, 140, 10, -0.7, CFG.PALETTE.leaf);
-    drawLeaf(112, 150, 9, 0.8, CFG.PALETTE.foliageLight);
-    drawLeaf(96, 216, 8, -0.9, CFG.PALETTE.leaf);
-    drawLeaf(96, 278, 8, 0.9, CFG.PALETTE.foliageLight);
-    drawLeaf(88, 410, 8, -0.9, CFG.PALETTE.leaf);
-    record({ kind: 'trunk', x: 0, y: 128, w: 124, h: 592 });
+    drawLeaf(110, 138, 10, -0.7, CFG.PALETTE.leaf);
+    drawLeaf(140, 148, 9, 0.8, CFG.PALETTE.foliageLight);
+    drawLeaf(118, 214, 8, -0.9, CFG.PALETTE.leaf);
+    drawLeaf(118, 276, 8, 0.9, CFG.PALETTE.foliageLight);
+    drawLeaf(110, 408, 8, -0.9, CFG.PALETTE.leaf);
+    record({ kind: 'trunk', x: 0, y: 128, w: 150, h: 592 });
   }
 
-  /** Rev 5: an arched, tapered bough — rising from its lower-edge anchors
-   * to a peak that varies per row, thick at its anchor end and thin at the
-   * tip, with a sunlit top edge and a soft canopy mass behind the apex.
-   * The same y(x) serves the drawn curve and every stem top, so no stem
-   * floats and no fruit hangs off its branch. Segments are recorded so the
+  /** Rev 10: an arched, tapered, forked bough — rising from its
+   * lower-edge anchors to a localised peak that varies per row, thick at
+   * its anchor end and thin at the tip, with a sunlit top edge and an
+   * asymmetric side fork (BOUGH_FORK) breaking the rail line. The same
+   * y(x) serves the drawn curve and every stem top, so no stem floats
+   * and no fruit hangs off its branch. Segments are recorded so the
    * overlap assertion can prove no chip, pill, ribbon or crate ever
    * touches a branch. The Rev 3 vertical trunk slabs are gone entirely. */
   function drawBough(row, x0, x1, region) {
@@ -379,6 +413,48 @@ export function createRenderer(canvas, config) {
     // Leaves at the apex joint, where the arch turns.
     drawLeaf(peakX - 14, peakY - 10, 12, -0.7, CFG.PALETTE.leaf);
     drawLeaf(peakX + 16, peakY - 12, 10, 0.4, '#6d8f3f');
+    // Rev 10: an asymmetric fork — a tapered side branch rising
+    // up-right off the bough at a fixed fraction, so the silhouette
+    // breaks the rail line. Row 1 forks in the gap between the row-0
+    // columns, row 2 in the gap between the row-1 columns; each tip ends
+    // well clear of every fruit, chip and pill (the overlap assertion
+    // proves it). Segments are recorded as bough boxes, so they are
+    // tested like the main branch.
+    for (const fork of CFG.BOUGH_FORK) {
+      if (fork.row !== row) continue;
+      const fx = x0 + (x1 - x0) * fork.u;
+      const fy = boughYAt(row, fx, x0, x1, region);
+      const len = region === 'title' ? fork.lenTitle : fork.lenPlay;
+      const rad = (fork.angle * Math.PI) / 180;
+      const tipX = fx + len * Math.cos(rad);
+      const tipY = fy - len * Math.sin(rad);
+      const segs = 3;
+      for (let i = 0; i < segs; i += 1) {
+        const sx = fx + ((tipX - fx) * i) / segs;
+        const sy = fy + ((tipY - fy) * i) / segs;
+        const ex = fx + ((tipX - fx) * (i + 1)) / segs;
+        const ey = fy + ((tipY - fy) * (i + 1)) / segs;
+        const lw = 7 - (4 * i) / segs;
+        const hw = lw / 2;
+        context.strokeStyle = CFG.PALETTE.bough;
+        context.lineWidth = lw;
+        context.lineCap = 'round';
+        context.beginPath();
+        context.moveTo(sx, sy);
+        context.lineTo(ex, ey);
+        context.stroke();
+        record({
+          kind: 'bough',
+          row,
+          x: Math.min(sx, ex) - hw,
+          y: Math.min(sy, ey) - hw,
+          w: Math.abs(ex - sx) + 2 * hw,
+          h: Math.abs(ey - sy) + 2 * hw,
+        });
+      }
+      drawLeaf(tipX + 6, tipY - 4, 10, 0.5, CFG.PALETTE.leaf);
+      drawLeaf(tipX - 4, tipY + 4, 8, -0.8, '#6d8f3f');
+    }
   }
 
   /** An illustrated orchard fruit, not a glossy sphere — a pear/apple
@@ -517,13 +593,14 @@ export function createRenderer(canvas, config) {
       return;
     }
     // The overripe glow is clamped on a harvest frame's row 0 so its top
-    // stays 8 px clear of the ribbon's bottom edge, and everywhere to the
-    // field margins, so the glow never touches an edge; everywhere else it
-    // runs at full width.
+    // stays 16 px clear of the ribbon's bottom edge (Rev 10: the old
+    // 8 px clamp cleared the bough but the OUTER halo pixel still grazed
+    // the gold band), and everywhere to the field margins, so the glow
+    // never touches an edge; everywhere else it runs at full width.
     const edgeMax = Math.min(center.x - 16, CFG.FIELD.width - 16 - center.x, center.y - 16, CFG.FIELD.height - 16 - center.y);
     const haloMax = Math.min(
       isHarvestShot && region === 'play' && center.row === 0
-        ? center.y - (CFG.RIBBON.y + CFG.RIBBON.h) - 8
+        ? center.y - (CFG.RIBBON.y + CFG.RIBBON.h) - 16
         : Infinity,
       edgeMax,
     );
@@ -540,12 +617,20 @@ export function createRenderer(canvas, config) {
       context.fill();
     }
     // The cover's live demo selection: a picked fruit on the title screen
-    // keeps its body and wears a crisp cream-white selection ring with its
-    // pick-order numeral, so the harvest reads in one glance instead of
-    // showing four empty plucked rings. Cream, not gold: gold reads as
-    // another overripe halo at 256x160, and the audit counted 6 glowing
-    // fruits for a 4-letter word. The numeral sits inside the fruit's
-    // top-left, clear of the letter and the shoulder chip.
+    // keeps its body and wears a crisp cream-white selection ring with a
+    // high-contrast pick-order badge, so the harvest reads in one glance
+    // instead of showing four empty plucked rings. Cream, not gold: gold
+    // reads as another overripe halo at 256x160, and the audit counted 6
+    // glowing fruits for a 4-letter word.
+    // Rev 10: the badge is a 40 px dark-espresso disc with a cream rim
+    // and a bold 28 px cream numeral, centred on the fruit's rim at
+    // 7 o'clock — astride the ring, opposite the ×3!/×2 shoulder chip,
+    // clear of the letter value below and the ROTS NEXT pill beside it.
+    // The old 14 px unbacked numeral inside the rim collapsed to ~2.7 px
+    // at 256x160 and was illegible; the badge is ~8 px tall at thumbnail
+    // scale and reads as F(1) → I(2) → R(3) → E(4). Recorded as a
+    // chip (origin-indexed) so the assertion tests it for margins,
+    // bough clearance and collisions with pills and labels.
     if (region === 'title' && fruit.picked) {
       context.strokeStyle = '#fffdf5';
       context.lineWidth = 5;
@@ -553,7 +638,20 @@ export function createRenderer(canvas, config) {
       context.arc(center.x, center.y, radius + 9, 0, Math.PI * 2);
       context.stroke();
       const order = state.picked.indexOf(index) + 1;
-      text(String(order), center.x - radius * 0.55, center.y - radius * 0.55 + 5, 14, CFG.FRUIT_INK[fruit.ripe], 'center', 'bold ');
+      const badgeR = 20;
+      const bx = center.x - radius * Math.cos(Math.PI / 6);
+      const by = center.y + radius * Math.sin(Math.PI / 6);
+      context.fillStyle = '#231911';
+      context.beginPath();
+      context.arc(bx, by, badgeR, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = '#fffaf0';
+      context.lineWidth = 2.5;
+      context.beginPath();
+      context.arc(bx, by, badgeR, 0, Math.PI * 2);
+      context.stroke();
+      text(String(order), bx, by + 10, 28, '#fffaf0', 'center', 'bold ');
+      record({ kind: 'chip', origin: index, x: bx - badgeR, y: by - badgeR, w: badgeR * 2, h: badgeR * 2 });
     }
     // The glow and leaf tuft are part of the fruit's silhouette, so they
     // are recorded with it — the ribbon and bough assertions test them.
@@ -751,16 +849,41 @@ export function createRenderer(canvas, config) {
       const radius = CFG.FALLING_RADIUS;
       const fx = slots.get(entry.index);
       const fy = CFG.LANE_Y;
-      // A dotted fall arc above the drop, so the rot reads as falling, not
-      // parked: a faint dotted arch in the clear gap between the Row-3
-      // fruits, well above the fruit itself.
-      context.strokeStyle = 'rgba(232, 213, 184, 0.5)';
-      context.lineWidth = 2;
-      context.setLineDash([2, 5]);
+      // Rev 10: a bold vertical dashed drop trail from the withered stem
+      // spot on the row-2 bough above straight down into the fallen
+      // fruit, so the rot reads as fallen, not parked. The old faint
+      // dotted cap (a small arch above the fruit) read as a halo at
+      // 256x160 and never connected the fruit to the tree. The trail runs
+      // in the clear gap between the row-2 fruits, with a crisp
+      // downward arrowhead into the fruit's crown.
+      const bx0 = region === 'title' ? 30 : 60;
+      const bx1 = region === 'title' ? 790 : 1220;
+      const boughTop = boughYAt(2, fx, bx0, bx1, region);
+      const trailTop = boughTop + 6;
+      const trailBottom = fy - CFG.FALLING_RADIUS - 10;
+      context.strokeStyle = 'rgba(232, 213, 184, 0.85)';
+      context.lineWidth = 4;
+      context.setLineDash([7, 6]);
       context.beginPath();
-      context.arc(fx, fy - 30, 20, Math.PI, Math.PI * 2);
+      context.moveTo(fx, trailTop);
+      context.lineTo(fx, trailBottom - 16);
       context.stroke();
       context.setLineDash([]);
+      // Withered stem stub where the fruit tore off the bough.
+      context.strokeStyle = 'rgba(46, 33, 19, 0.8)';
+      context.lineWidth = 3;
+      context.beginPath();
+      context.moveTo(fx, boughTop - 2);
+      context.lineTo(fx, boughTop + 8);
+      context.stroke();
+      // Downward arrowhead into the fallen fruit's crown.
+      context.fillStyle = 'rgba(232, 213, 184, 0.9)';
+      context.beginPath();
+      context.moveTo(fx, trailBottom);
+      context.lineTo(fx - 8, trailBottom - 16);
+      context.lineTo(fx + 8, trailBottom - 16);
+      context.closePath();
+      context.fill();
       record({ kind: 'falling', origin: entry.index, cx: fx, cy: fy, r: radius });
       context.save();
       context.translate(fx, fy);
@@ -1008,10 +1131,20 @@ export function createRenderer(canvas, config) {
     for (const index of burst.at) {
       const center = points[index];
       const radius = CFG.FRUIT_RADIUS[state.fruits[index].ripe];
+      // Rev 10: the glow disc is clamped on row 0 like the overripe halo,
+      // so its top stays 16 px clear of the ribbon — the old unclamped
+      // disc was the outer glow pixel that grazed the gold band. It is
+      // recorded as a halo with its fruit, so the ribbon-clearance
+      // assertion tests the OUTERMOST glow pixel, not just the bough.
+      const glowMax = center.row === 0
+        ? center.y - (CFG.RIBBON.y + CFG.RIBBON.h) - 16
+        : Infinity;
+      const glowR = Math.min(radius + 10, glowMax);
       context.fillStyle = 'rgba(242, 193, 78, 0.18)';
       context.beginPath();
-      context.arc(center.x, center.y, radius + 10, 0, Math.PI * 2);
+      context.arc(center.x, center.y, glowR, 0, Math.PI * 2);
       context.fill();
+      record({ kind: 'halo', origin: index, cx: center.x, cy: center.y, r: glowR });
     }
     const sparkleBlocked = (sparkle) => {
       if (sparkle.x - sparkle.r < 16 || sparkle.x + sparkle.r > 1264
@@ -1091,31 +1224,45 @@ export function createRenderer(canvas, config) {
     context.fillStyle = CFG.PALETTE.goldDeep;
     context.fillRect(cx - 110, py + 80, 220, 3);
     text('Harvest ripe letters before they rot.', cx, py + 106, 18, CFG.PALETTE.inkSoft, 'center', 'italic ');
-    // Lifecycle strip: the four stages, as fruit — big stage fruit (r32)
-    // and bold labels, so the panel holds colour at 256x160 instead of
-    // reading as a dead text block.
-    const stripY = py + 156;
+    // Lifecycle strip: the four stages as a 256px-readable visual strip —
+    // big stage fruit (r36), bold dark-espresso chevrons between them, and
+    // a high-contrast bold pill badge (22 px) beneath each fruit, so the
+    // whole progression (green ×1 ▶ yellow ×2 ▶ red ×3! ▶ brown ↓ ROT)
+    // reads instantaneously at 256x160 even when the body copy blurs.
+    // Rev 9's hairline 1 px arrows vanished at thumbnail scale and the twist
+    // stayed inferred; the strip now carries it without prose. The pills
+    // are panel decoration (not recorded — they sit inside the panel box).
+    const stripY = py + 164;
     const stripX = [px + 52, px + 152, px + 252, px + 352];
     const stages = [CFG.RIPE.UNRIPE, CFG.RIPE.RIPE, CFG.RIPE.OVERRIPE, CFG.RIPE.ROTTEN];
     const stageLetters = ['A', 'B', 'C', 'D'];
-    const stageLabels = ['×1 unripe', '×2 ripe', '×3! rot next', 'rots & falls'];
+    const stagePills = [
+      ['×1', '#3f7a2e', '#fff8e6'],
+      ['×2', '#c98f1f', '#2e2113'],
+      ['×3!', '#b3271e', '#fff8e6'],
+      ['↓ ROT', '#6b4a35', '#f7efda'],
+    ];
     for (let i = 0; i < 4; i += 1) {
-      drawFruitBody(stripX[i], stripY, 32, stages[i], stageLetters[i], nowMs);
-      text(stageLabels[i], stripX[i], stripY + 56, 15, CFG.PALETTE.inkSoft, 'center', 'bold ');
-      if (i < 3) text('→', stripX[i] + 55, stripY + 10, 20, CFG.PALETTE.inkSoft, 'center', 'bold ');
+      drawFruitBody(stripX[i], stripY, 36, stages[i], stageLetters[i], nowMs);
+      const pillW = textWidth(stagePills[i][0], 22, 'bold ') + 24;
+      context.fillStyle = stagePills[i][1];
+      roundRect(stripX[i] - pillW / 2, stripY + 52, pillW, 28, 10);
+      context.fill();
+      text(stagePills[i][0], stripX[i], stripY + 73, 22, stagePills[i][2], 'center', 'bold ');
+      if (i < 3) text('▶', stripX[i] + 50, stripY + 6, 18, '#2e2113', 'center', 'bold ');
     }
     // Three icon-led rules replace the prose wall: a fruit icon per rule,
     // one line each, then a single-line controls bar. The button and the
     // best harvest sit below with breathing room — no redundant footer.
     context.fillStyle = CFG.PALETTE.goldDeep;
-    context.fillRect(cx - 110, py + 234, 220, 3);
+    context.fillRect(cx - 110, py + 252, 220, 3);
     const rules = [
       [CFG.RIPE.UNRIPE, 'P', 'Pick fruit to spell words'],
       [CFG.RIPE.RIPE, 'H', 'Each harvest ripens all fruit'],
       [CFG.RIPE.OVERRIPE, '★', 'Beat par 240 in 10 rounds for ★★★'],
     ];
     for (let i = 0; i < rules.length; i += 1) {
-      const ruleY = py + 268 + i * 44;
+      const ruleY = py + 286 + i * 44;
       // Rev 9: the overripe icon on rule 3 draws with NO halo — Rev 8's
       // glow bled behind the "B" of "Beat", unbalancing the bullet.
       drawFruitBody(px + 52, ruleY, 15, rules[i][0], rules[i][1], nowMs, undefined, i !== 2);
