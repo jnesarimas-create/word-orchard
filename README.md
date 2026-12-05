@@ -21,7 +21,8 @@ Game People Want to Play".
 - **Submit** a real word (3+ letters) with Enter or the SUBMIT button. Every
   harvest ripens the orchard: unripe → ripe → overripe → rotten.
 - **Ripeness pays:** unripe ×1, ripe ×2, overripe ×3. Long words (6+ letters)
-  earn +10 LONG HARVEST.
+  earn +10 LONG HARVEST. A word harvested once is spent for the season — the
+  ledger never repeats a word, so every round needs a fresh one.
 - **Rot:** overripe fruit that is not harvested rots and falls at round end;
   fresh seeds sprout in its place.
 - **HINT (−5)** lights up the best word the branches can spell.
@@ -37,7 +38,10 @@ network. `node serve.ts` serves it on http://localhost:8080.
 
 ## Screenshots
 
-1. Title + how-to-play panel over a mid-season orchard
-2. A round in progress, word half-picked in the basket
-3. The frame right after an overripe ×3 harvest
-4. Season complete — stars, best word, and the harvest ledger
+1. Title — split cover: live orchard on the left, Field Guide panel with the
+   four-stage ripening strip on the right
+2. Round 4 in progress — COMMENT half-picked in the crate, overripe ×3 fruit
+   still on the branch
+3. Round 6, frozen just after an overripe ×3 harvest — burst banner, falling
+   rot, fresh sprouts
+4. Season complete — parchment ledger, stars, best word, timing telemetry
